@@ -5,6 +5,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Security
+- Обязательная санитизация текста комментариев через Jevix в публичных процессорах `web/comment/create` и `web/comment/update`: сохранение прерывается при недоступном Jevix, исходный текст хранится в `raw`, а клиентская подмена `raw` игнорируется
+
 ### Fixed
 
 - Удаление файла на фронте проверяет `ticket_file_delete`. Сортировка проверяет `ticket_file_sort`. Если в `TicketUserPolicy` или `TicketVipPolicy` ключа ещё нет, резолвер включает его при установке и обновлении (#228).
