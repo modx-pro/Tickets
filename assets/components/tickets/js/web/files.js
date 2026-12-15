@@ -3,8 +3,12 @@
  * Flash/Silverlight — #258). Vanilla DOM; posts go through
  * Tickets.post() from default.js.
  */
+/**
+ * (Re)initializes the plupload uploader for the visible form.
+ * @param {number} [comment_id] - when editing, files attach to this comment
+ */
 Tickets.StartPlupload = function (comment_id = 0) {
-    var form = document.getElementById('comment-form');
+    let form = document.getElementById('comment-form');
     if (!form) {
         form = document.getElementById('ticketForm');
     }
@@ -49,7 +53,7 @@ Tickets.StartPlupload = function (comment_id = 0) {
         init: {
             Init: function () {
                 if (this.runtime == 'html5') {
-                    var element = document.getElementById(this.settings.drop_element);
+                    const element = document.getElementById(this.settings.drop_element);
                     if (!element) {
                         return;
                     }
@@ -66,16 +70,16 @@ Tickets.StartPlupload = function (comment_id = 0) {
                 }
             },
 
-            PostInit: function (up) {
-                var element = document.getElementById(this.settings.filelist);
-                var actionUrl = this.settings.url;
+            PostInit: function (uploader) {
+                const element = document.getElementById(this.settings.filelist);
+                const actionUrl = this.settings.url;
                 if (typeof window.Sortable === 'function' && !element._ticketsSortable) {
                     element._ticketsSortable = window.Sortable.create(element, {
                         draggable: '.ticket-file',
                         ghostClass: 'ticket-ghost-state-highlight',
                         animation: 150,
                         onUpdate: function () {
-                            var rank = {};
+                            const rank = {};
                             Array.prototype.forEach.call(element.querySelectorAll('.ticket-file'), function (item, i) {
                                 rank[i] = item.dataset.id;
                             });
@@ -90,42 +94,42 @@ Tickets.StartPlupload = function (comment_id = 0) {
                 }
             },
 
-            FilesAdded: function (up) {
-                var uploadForm = this.settings.form;
+            FilesAdded: function (uploader) {
+                const uploadForm = this.settings.form;
                 if (uploadForm) {
-                    var submit = uploadForm.querySelector('[type="submit"]');
+                    const submit = uploadForm.querySelector('[type="submit"]');
                     if (submit) {
                         submit.disabled = true;
                     }
                 }
-                up.start();
+                uploader.start();
             },
 
-            UploadProgress: function (up) {
-                var browse = document.getElementById(up.settings.browse_button);
+            UploadProgress: function (uploader) {
+                const browse = document.getElementById(uploader.settings.browse_button);
                 if (browse) {
                     browse.style.display = 'none';
                 }
-                var progress = document.getElementById(up.settings.progress);
-                var progressCount = document.getElementById(up.settings.progress_count);
-                var progressBar = document.getElementById(up.settings.progress_bar);
+                const progress = document.getElementById(uploader.settings.progress);
+                const progressCount = document.getElementById(uploader.settings.progress_count);
+                const progressBar = document.getElementById(uploader.settings.progress_bar);
                 if (progress) {
                     progress.style.display = '';
                 }
                 if (progressCount) {
-                    progressCount.textContent = (up.total.uploaded + 1) + ' / ' + up.files.length;
+                    progressCount.textContent = (uploader.total.uploaded + 1) + ' / ' + uploader.files.length;
                 }
-                var progressPercent = document.getElementById(up.settings.progress_percent);
+                const progressPercent = document.getElementById(uploader.settings.progress_percent);
                 if (progressPercent) {
-                    progressPercent.textContent = up.total.percent + '%';
+                    progressPercent.textContent = uploader.total.percent + '%';
                 }
                 if (progressBar) {
-                    progressBar.style.width = up.total.percent + '%';
+                    progressBar.style.width = uploader.total.percent + '%';
                 }
             },
 
             FileUploaded: function (up, file, response) {
-                var parsed;
+                let parsed;
                 try {
                     parsed = JSON.parse(response.response);
                 } catch (e) {
@@ -133,8 +137,8 @@ Tickets.StartPlupload = function (comment_id = 0) {
                     return;
                 }
                 if (parsed.success) {
-                    var files = document.getElementById(up.settings.filelist);
-                    var clearfix = files.querySelector('.clearfix');
+                    const files = document.getElementById(uploader.settings.filelist);
+                    const clearfix = files.querySelector('.clearfix');
                     if (clearfix) {
                         clearfix.insertAdjacentHTML('beforebegin', parsed.data);
                     } else {
@@ -145,20 +149,20 @@ Tickets.StartPlupload = function (comment_id = 0) {
                 }
             },
 
-            UploadComplete: function (up) {
-                var browse = document.getElementById(up.settings.browse_button);
-                var progress = document.getElementById(up.settings.progress);
+            UploadComplete: function (uploader) {
+                const browse = document.getElementById(uploader.settings.browse_button);
+                const progress = document.getElementById(uploader.settings.progress);
                 if (browse) {
                     browse.style.display = '';
                 }
                 if (progress) {
                     progress.style.display = 'none';
                 }
-                up.total.reset();
-                up.splice();
-                var completeForm = this.settings.form;
+                uploader.total.reset();
+                uploader.splice();
+                const completeForm = this.settings.form;
                 if (completeForm) {
-                    var submit = completeForm.querySelector('[type="submit"]');
+                    const submit = completeForm.querySelector('[type="submit"]');
                     if (submit) {
                         submit.disabled = false;
                     }
@@ -178,17 +182,18 @@ Tickets.StartPlupload = function (comment_id = 0) {
 
 Tickets.StartPlupload();
 
+/* Persists an edited file description (ticket/file/desc). */
 document.addEventListener('change', function (event) {
-    var input = event.target.closest ? event.target.closest('.ticket-file-description') : null;
+    const input = event.target.closest ? event.target.closest('.ticket-file-description') : null;
     if (!input) {
         return;
     }
-    var form = input.closest('form');
-    var parent = input.closest('.ticket-file');
-    var id = parent ? parent.dataset.id : null;
-    var formKeyInput = form ? form.querySelector('[name="form_key"]') : null;
-    var form_key = formKeyInput ? formKeyInput.value : '';
-    var desc = input.value.trim();
+    let form = input.closest('form');
+    const parent = input.closest('.ticket-file');
+    const id = parent ? parent.dataset.id : null;
+    const formKeyInput = form ? form.querySelector('[name="form_key"]') : null;
+    const form_key = formKeyInput ? formKeyInput.value : '';
+    const desc = input.value.trim();
 
     Tickets.post({
         action: 'ticket/file/desc',
@@ -200,8 +205,8 @@ document.addEventListener('change', function (event) {
             if (response.data && response.data.description !== undefined) {
                 input.value = response.data.description;
             }
-            var title = input.value || (parent.querySelector('.ticket-file-link') || {}).title || '';
-            var templateLink = parent.querySelector('.ticket-file-template a');
+            const title = input.value || (parent.querySelector('.ticket-file-link') || {}).title || '';
+            const templateLink = parent.querySelector('.ticket-file-template a');
             if (templateLink) {
                 templateLink.title = title;
             }
@@ -216,16 +221,17 @@ document.addEventListener('change', function (event) {
 });
 
 document.addEventListener('click', function (event) {
-    var toggle = event.target.closest ? event.target.closest('.ticket-file-delete, .ticket-file-restore') : null;
+    /* Toggles the deleted flag of an uploaded file (ticket/file/delete). */
+    const toggle = event.target.closest ? event.target.closest('.ticket-file-delete, .ticket-file-restore') : null;
     if (!toggle) {
         return;
     }
-    var deletedClass = 'deleted';
-    var form = toggle.closest('form');
-    var parent = toggle.closest('.ticket-file');
-    var id = parent ? parent.dataset.id : null;
-    var formKeyInput = form ? form.querySelector('[name="form_key"]') : null;
-    var form_key = formKeyInput ? formKeyInput.value : '';
+    const deletedClass = 'deleted';
+    let form = toggle.closest('form');
+    const parent = toggle.closest('.ticket-file');
+    const id = parent ? parent.dataset.id : null;
+    const formKeyInput = form ? form.querySelector('[name="form_key"]') : null;
+    const form_key = formKeyInput ? formKeyInput.value : '';
 
     Tickets.post({action: 'ticket/file/delete', id: id, form_key: form_key}, function (response) {
         if (response.success) {
@@ -238,19 +244,20 @@ document.addEventListener('click', function (event) {
 });
 
 document.addEventListener('click', function (event) {
-    var toggle = event.target.closest ? event.target.closest('.ticket-file-insert') : null;
+    /* Inserts the file template at the caret of the active editor. */
+    const toggle = event.target.closest ? event.target.closest('.ticket-file-insert') : null;
     if (!toggle) {
         return;
     }
-    var parent = toggle.closest('.ticket-file');
-    var text = parent ? parent.querySelector('[name="content"]') : null;
+    const parent = toggle.closest('.ticket-file');
+    let text = parent ? parent.querySelector('[name="content"]') : null;
     if (!text) {
         text = document.querySelector('[name="content"]');
     }
-    var templateEl = parent ? parent.querySelector('.ticket-file-template') : null;
-    var template = templateEl ? templateEl.innerHTML.trim().replace(/^\n/, '').replace(/\t{2}/g, '').replace(/\t$/, '') : '';
+    const templateEl = parent ? parent.querySelector('.ticket-file-template') : null;
+    const template = templateEl ? templateEl.innerHTML.trim().replace(/^\n/, '').replace(/\t{2}/g, '').replace(/\t$/, '') : '';
 
-    var commentForm = document.getElementById('comment-form');
+    const commentForm = document.getElementById('comment-form');
     if (commentForm) {
         text = commentForm.querySelector('[name="text"]');
     }

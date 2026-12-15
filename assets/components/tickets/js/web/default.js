@@ -6,22 +6,41 @@
  * documented custom events (also re-dispatched through jQuery when
  * the host page happens to load it).
  */
-var Tickets = {
+window.Tickets = {
 
     // --- small DOM/http helpers -------------------------------------
 
-    _qs: function (selector, context) {
+    /**
+     * First element matching a CSS selector within an optional context.
+     * @param {string} selector - CSS selector
+     * @param {Element|Document} [context] - scope element (defaults to document)
+     * @returns {Element|null}
+     */
+    findOne: function (selector, context) {
         return (context || document).querySelector(selector);
     },
 
-    _qsa: function (selector, context) {
+    /**
+     * All elements matching a CSS selector within an optional context.
+     * @param {string} selector - CSS selector
+     * @param {Element|Document} [context] - scope element (defaults to document)
+     * @returns {Element[]} plain array snapshot
+     */
+    findAll: function (selector, context) {
         return Array.prototype.slice.call((context || document).querySelectorAll(selector));
     },
 
+    /**
+     * Delegated event listener: invokes the handler for the innermost
+     * element matching the selector (closest), with `this` bound to it.
+     * @param {string} types - space-separated event names
+     * @param {string} selector - CSS selector matched via closest()
+     * @param {Function} handler - called with the matched element as `this`
+     */
     _on: function (types, selector, handler) {
         types.split(' ').forEach(function (type) {
             document.addEventListener(type, function (event) {
-                var target = event.target && event.target.closest ? event.target.closest(selector) : null;
+                let target = event.target && event.target.closest ? event.target.closest(selector) : null;
                 if (target) {
                     handler.call(target, event);
                 }
@@ -29,11 +48,17 @@ var Tickets = {
         });
     },
 
+    /**
+     * Dispatches a Tickets custom event: natively as CustomEvent (detail
+     * = argument array) and through jQuery when the host page loads it.
+     * @param {string} name - event name (for example tickets_ticket_save)
+     * @param {Array} args - event arguments (form/button or response)
+     */
     _trigger: function (name, args) {
         if (window.jQuery) {
             window.jQuery(document).trigger(name, args);
         }
-        var event;
+        let event;
         try {
             event = new CustomEvent(name, {bubbles: true, detail: args});
         } catch (e) {
@@ -43,9 +68,15 @@ var Tickets = {
         document.dispatchEvent(event);
     },
 
+    /**
+     * Appends fields to a URLSearchParams/FormData body, flattening
+     * one level of nested objects as `key[subkey]`.
+     * @param {URLSearchParams|FormData} body - target container
+     * @param {Object} data - fields to append
+     */
     _appendData: function (body, data) {
         Object.keys(data || {}).forEach(function (key) {
-            var value = data[key];
+            const value = data[key];
             if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
                 Object.keys(value).forEach(function (subKey) {
                     body.append(key + '[' + subKey + ']', value[subKey]);
@@ -56,8 +87,15 @@ var Tickets = {
         });
     },
 
+    /**
+     * POSTs JSON data to action.php (with the CSRF token) and invokes
+     * the callback with the parsed response (failures become
+     * {success: false}).
+     * @param {Object} data - request fields (action, id, ...)
+     * @param {Function} callback - receives the parsed JSON response
+     */
     post: function (data, callback) {
-        var body = new URLSearchParams();
+        const body = new URLSearchParams();
         this._appendData(body, data);
         if (TicketsConfig.csrfToken) {
             body.append('csrf_token', TicketsConfig.csrfToken);
@@ -70,7 +108,7 @@ var Tickets = {
         }).then(function (response) {
             return response.text();
         }).then(function (text) {
-            var parsed;
+            let parsed;
             try {
                 parsed = JSON.parse(text);
             } catch (e) {
@@ -82,16 +120,23 @@ var Tickets = {
         });
     },
 
+    /**
+     * Submits a form to action.php via fetch/FormData (+ CSRF token).
+     * @param {HTMLFormElement} form - form to serialize
+     * @param {Object} extraData - additional fields (usually {action})
+     * @param {Function} [beforeSubmit] - return false to abort
+     * @param {Function} success - receives the parsed JSON response
+     */
     submitForm: function (form, extraData, beforeSubmit, success) {
         if (beforeSubmit && beforeSubmit() === false) {
             return;
         }
-        var body = new FormData(form);
+        const body = new FormData(form);
         this._appendData(body, extraData);
         if (TicketsConfig.csrfToken && !body.has('csrf_token')) {
             body.append('csrf_token', TicketsConfig.csrfToken);
         }
-        var self = this;
+        const self = this;
         fetch(TicketsConfig.actionUrl, {
             method: 'POST',
             body: body,
@@ -100,7 +145,7 @@ var Tickets = {
         }).then(function (response) {
             return response.text();
         }).then(function (text) {
-            var parsed;
+            let parsed;
             try {
                 parsed = JSON.parse(text);
             } catch (e) {
@@ -112,6 +157,7 @@ var Tickets = {
         });
     },
 
+    /** Runs syntax highlighting when prettify has been loaded. */
     _prettyPrint: function () {
         if (typeof window.prettyPrint === 'function') {
             window.prettyPrint();
@@ -119,21 +165,31 @@ var Tickets = {
     },
 
     // Draft autosave replacing sisyphus: localStorage per form id.
+/**
+ * Draft autosave for the ticket form (localStorage), replacing
+ * sisyphus: persists named fields except .disable-sisyphus ones,
+ * restores on init, and is released after a successful save.
+ */
     autosave: {
         _key: function (form) {
             return 'tickets-draft-' + (form.id || 'form');
         },
+/**
+     * Restores a saved draft into the form and starts persisting
+     * every input event.
+     * @param {HTMLFormElement} form
+     */
         init: function (form) {
             if (!form || !form.id) {
                 return;
             }
-            var self = this;
+            const self = this;
             try {
-                var saved = window.localStorage.getItem(this._key(form));
+                const saved = window.localStorage.getItem(this._key(form));
                 if (saved) {
-                    var data = JSON.parse(saved);
+                    let data = JSON.parse(saved);
                     Object.keys(data).forEach(function (name) {
-                        var field = form.elements.namedItem(name);
+                        const field = form.elements.namedItem(name);
                         if (field && !field.classList.contains('disable-sisyphus') && 'value' in field) {
                             field.value = data[name];
                         }
@@ -141,7 +197,7 @@ var Tickets = {
                 }
             } catch (e) {}
             form.addEventListener('input', function () {
-                var data = {};
+                let data = {};
                 Array.prototype.forEach.call(form.elements, function (field) {
                     if (field.name && field.type !== 'submit' && field.type !== 'button'
                         && !field.classList.contains('disable-sisyphus')) {
@@ -153,6 +209,10 @@ var Tickets = {
                 } catch (e) {}
             });
         },
+/**
+     * Drops the saved draft for the form (after a successful save).
+     * @param {HTMLFormElement} form
+     */
         release: function (form) {
             if (!form) {
                 return;
@@ -163,54 +223,58 @@ var Tickets = {
         }
     },
 
+/**
+ * Registers all delegated listeners and first-load DOM setup
+ * (editor toolbars, timers, autosave, comment counts).
+ */
     initialize: function () {
         // Optional syntax highlighting, loaded lazily (was $.getScript).
         if (typeof window['prettyPrint'] != 'function') {
-            var script = document.createElement('script');
+            const script = document.createElement('script');
             script.src = TicketsConfig.jsUrl + 'lib/prettify/prettify.js';
             script.onload = function () {
                 Tickets._prettyPrint();
             };
             document.head.appendChild(script);
-            var link = document.createElement('link');
+            const link = document.createElement('link');
             link.rel = 'stylesheet';
             link.type = 'text/css';
             link.href = TicketsConfig.jsUrl + 'lib/prettify/prettify.css';
             document.head.appendChild(link);
         }
 
-        var on = function (types, selector, handler) {
+        const delegate = function (types, selector, handler) {
             Tickets._on(types, selector, handler);
         };
 
         // Forms listeners
-        on('click', '#comment-preview-placeholder a', function (e) {
+        delegate('click', '#comment-preview-placeholder a', function (e) {
             e.preventDefault();
             e.stopPropagation();
         });
-        on('change', '#comments-subscribe', function () {
-            var thread_id = Tickets.threadId(this);
-            var threadInput = Tickets._qs(thread_id + ' [name="thread"]');
+        delegate('change', '#comments-subscribe', function () {
+            let thread_id = Tickets.threadId(this);
+            const threadInput = Tickets.findOne(thread_id + ' [name="thread"]');
             Tickets.comment.subscribe(threadInput);
         });
-        on('change', '#tickets-subscribe', function () {
+        delegate('change', '#tickets-subscribe', function () {
             Tickets.ticket.subscribe(this.dataset.id);
         });
-        on('change', '#tickets-author-subscribe', function () {
+        delegate('change', '#tickets-author-subscribe', function () {
             Tickets.author.subscribe(this.dataset.id);
         });
-        on('submit', '#ticketForm', function (e) {
+        delegate('submit', '#ticketForm', function (e) {
             e.preventDefault();
             e.stopPropagation();
             Tickets.ticket.save(this, this.querySelector('[type="submit"]'));
         });
-        on('submit', '#comment-form', function (e) {
+        delegate('submit', '#comment-form', function (e) {
             e.preventDefault();
             e.stopPropagation();
             Tickets.comment.save(this, this.querySelector('[type="submit"]'), Tickets.threadId(this));
         });
         // Preview and submit
-        on('click', '#ticketForm .preview, #ticketForm .save, #ticketForm .draft, #ticketForm .publish', function (e) {
+        delegate('click', '#ticketForm .preview, #ticketForm .save, #ticketForm .draft, #ticketForm .publish', function (e) {
             if (this.classList.contains('preview')) {
                 Tickets.ticket.preview(this.form, this);
             } else {
@@ -220,17 +284,17 @@ var Tickets = {
             e.stopPropagation();
         });
         // Delete
-        on('click', '#ticketForm .delete, #ticketForm .undelete', function (e) {
-            var confirm_text = this.getAttribute('data-confirm');
-            var param = this.classList.contains('delete') ? 'delete' : 'undelete';
+        delegate('click', '#ticketForm .delete, #ticketForm .undelete', function (e) {
+            const confirm_text = this.getAttribute('data-confirm');
+            const param = this.classList.contains('delete') ? 'delete' : 'undelete';
             if (confirm(confirm_text)) {
                 Tickets.ticket.delete(this.form, this, param);
             }
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click', '#comment-form .preview, #comment-form .submit', function (e) {
-            var thread_id = Tickets.threadId(this);
+        delegate('click', '#comment-form .preview, #comment-form .submit', function (e) {
+            let thread_id = Tickets.threadId(this);
             if (this.classList.contains('preview')) {
                 Tickets.comment.preview(this.form, this, thread_id);
             } else {
@@ -240,7 +304,7 @@ var Tickets = {
             e.stopPropagation();
         });
         // Hotkeys
-        on('keydown', '#ticketForm, #comment-form', function (e) {
+        delegate('keydown', '#ticketForm, #comment-form', function (e) {
             if (e.key === 'Enter' || e.keyCode == 13) {
                 if (e.shiftKey && (e.ctrlKey || e.metaKey)) {
                     if (this.requestSubmit) {
@@ -249,7 +313,7 @@ var Tickets = {
                         this.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
                     }
                 } else if ((e.ctrlKey || e.metaKey)) {
-                    var previewButton = this.querySelector('input[type="button"].preview');
+                    const previewButton = this.querySelector('input[type="button"].preview');
                     if (previewButton) {
                         previewButton.click();
                     }
@@ -257,14 +321,14 @@ var Tickets = {
             }
         });
         // Show and hide forms
-        on('click', '#comment-new-link a, #comment-new-link button', function (e) {
+        delegate('click', '#comment-new-link a, #comment-new-link button', function (e) {
             Tickets.forms.comment(Tickets.threadId(this));
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click', '.comment-reply a, .comment-reply button', function (e) {
-            var commentEl = this.closest('.ticket-comment');
-            var id = commentEl ? commentEl.dataset.id : null;
+        delegate('click', '.comment-reply a, .comment-reply button', function (e) {
+            const commentEl = this.closest('.ticket-comment');
+            const id = commentEl ? commentEl.dataset.id : null;
             if (this.classList.contains('reply')) {
                 Tickets.forms.reply(id);
             } else if (this.classList.contains('edit')) {
@@ -274,9 +338,9 @@ var Tickets = {
             e.stopPropagation();
         });
         // Votes and rating
-        on('click', '.ticket-comment-rating.active > .vote', function (e) {
-            var holder = this.closest('.ticket-comment');
-            var id = holder ? holder.dataset.id : null;
+        delegate('click', '.ticket-comment-rating.active > .vote', function (e) {
+            const holder = this.closest('.ticket-comment');
+            const id = holder ? holder.dataset.id : null;
             if (this.classList.contains('plus')) {
                 Tickets.Vote.comment.vote(this, id, 1);
             } else if (this.classList.contains('minus')) {
@@ -285,9 +349,9 @@ var Tickets = {
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click', '.ticket-rating.active > .vote', function (e) {
-            var holder = this.closest('.ticket-meta');
-            var id = holder ? holder.dataset.id : null;
+        delegate('click', '.ticket-rating.active > .vote', function (e) {
+            const holder = this.closest('.ticket-meta');
+            const id = holder ? holder.dataset.id : null;
             if (this.classList.contains('plus')) {
                 Tickets.Vote.ticket.vote(this, id, 1);
             } else if (this.classList.contains('minus')) {
@@ -299,47 +363,47 @@ var Tickets = {
             e.stopPropagation();
         });
         // Stars
-        on('click', '.ticket-comment-star.active > .star', function (e) {
-            var holder = this.closest('.ticket-comment');
-            var id = holder ? holder.dataset.id : null;
+        delegate('click', '.ticket-comment-star.active > .star', function (e) {
+            const holder = this.closest('.ticket-comment');
+            const id = holder ? holder.dataset.id : null;
             Tickets.Star.comment.star(this, id, 0);
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click', '.ticket-star.active > .star', function (e) {
-            var holder = this.closest('.ticket-meta');
-            var id = holder ? holder.dataset.id : null;
+        delegate('click', '.ticket-star.active > .star', function (e) {
+            const holder = this.closest('.ticket-meta');
+            const id = holder ? holder.dataset.id : null;
             Tickets.Star.ticket.star(this, id, 0);
             e.preventDefault();
             e.stopPropagation();
         });
 
-        var initEditor = function (textarea, settings) {
+        const initEditor = function (textarea, settings) {
             if (textarea && window.TicketsEditor) {
                 TicketsEditor.init(textarea, settings || {});
             }
         };
 
-        var initDomReady = function () {
+        const initDomReady = function () {
             if (TicketsConfig.enable_editor == true) {
                 initEditor(document.getElementById('ticket-editor'), TicketsConfig.editor && TicketsConfig.editor.ticket);
-                Tickets._qsa('.comments-thread').forEach(function (thread) {
-                    var textarea = thread.querySelector('#comment-form textarea');
+                Tickets.findAll('.comments-thread').forEach(function (thread) {
+                    const textarea = thread.querySelector('#comment-form textarea');
                     if (textarea) {
                         initEditor(textarea, TicketsConfig.editor && TicketsConfig.editor.comment);
                     }
                 });
             }
 
-            Tickets._qsa('.comments-thread').forEach(function (thread) {
-                var count = thread.querySelectorAll('.ticket-comment').length;
-                Tickets._qsa('#comment-total, .ticket-comments-count', thread).forEach(function (el) {
-                    el.textContent = count;
+            Tickets.findAll('.comments-thread').forEach(function (thread) {
+                const count = thread.querySelectorAll('.ticket-comment').length;
+                Tickets.findAll('#comment-total, .ticket-comments-count', thread).forEach(function (element) {
+                    element.textContent = count;
                 });
             });
 
             if (window.location.hash === '#comments' || window.location.hash === '#first_unread') {
-                var target = document.getElementById('first_unread');
+                let target = document.getElementById('first_unread');
                 if (!target) {
                     target = document.querySelector('.ticket-comment-new');
                 }
@@ -351,19 +415,19 @@ var Tickets = {
                 }
             }
 
-            var ticketForm = document.getElementById('ticketForm');
+            const ticketForm = document.getElementById('ticketForm');
             if (ticketForm && ticketForm.classList.contains('create')) {
                 Tickets.autosave.init(ticketForm);
             }
 
             // Auto hide new comment button
-            Tickets._qsa('.comments-thread').forEach(function (thread) {
-                var form = thread.querySelector('#comment-form');
-                var link = thread.querySelector('#comment-new-link');
+            Tickets.findAll('.comments-thread').forEach(function (thread) {
+                const form = thread.querySelector('#comment-form');
+                const link = thread.querySelector('#comment-new-link');
                 if (!form || !link) {
                     return;
                 }
-                var visible = !!(form.offsetWidth || form.offsetHeight || form.getClientRects().length);
+                const visible = !!(form.offsetWidth || form.offsetHeight || form.getClientRects().length);
                 if (visible) {
                     link.style.display = 'none';
                 } else {
@@ -381,16 +445,16 @@ var Tickets = {
         }
 
         // Link to parent comment (scoped to current thread)
-        on('click', '.comments-thread .ticket-comment-up a', function (e) {
-            var thread_id = Tickets.threadId(this);
-            var id = this.dataset.id;
-            var parent = this.dataset.parent;
+        delegate('click', '.comments-thread .ticket-comment-up a', function (e) {
+            let thread_id = Tickets.threadId(this);
+            const id = this.dataset.id;
+            let parent = this.dataset.parent;
             if (parent && id) {
                 Tickets.utils.goto('comment-' + parent);
-                var down = document.querySelector(thread_id + ' #comment-' + parent + ' .ticket-comment-down');
+                const down = document.querySelector(thread_id + ' #comment-' + parent + ' .ticket-comment-down');
                 if (down) {
                     down.style.display = '';
-                    var downLink = down.querySelector('a');
+                    const downLink = down.querySelector('a');
                     if (downLink) {
                         downLink.dataset.child = id;
                     }
@@ -401,8 +465,8 @@ var Tickets = {
         });
 
         // Link to child comment (scoped to current thread)
-        on('click', '.comments-thread .ticket-comment-down a, .comments-thread .ticket-comment-down button', function (e) {
-            var child = this.dataset.child;
+        delegate('click', '.comments-thread .ticket-comment-down a, .comments-thread .ticket-comment-down button', function (e) {
+            const child = this.dataset.child;
             if (child) {
                 Tickets.utils.goto('comment-' + child);
             }
@@ -416,6 +480,11 @@ var Tickets = {
     },
 
     ticket: {
+/**
+         * Renders a ticket preview via ticket/preview.
+         * @param {HTMLFormElement} form
+         * @param {HTMLElement} [button] - clicked button (may be null)
+         */
         preview: function (form, button) {
             Tickets._trigger('tickets_before_ticket_preview', [form, button]);
             Tickets.submitForm(form, {action: 'ticket/preview'}, function () {
@@ -423,7 +492,7 @@ var Tickets = {
                 return true;
             }, function (response) {
                 Tickets._trigger('tickets_ticket_preview', [response]);
-                var element = document.getElementById('ticket-preview-placeholder');
+                const element = document.getElementById('ticket-preview-placeholder');
                 if (element) {
                     if (response.success) {
                         element.innerHTML = response.data.preview;
@@ -439,6 +508,12 @@ var Tickets = {
             });
         },
 
+/**
+         * Deletes or restores a ticket via ticket/delete|undelete.
+         * @param {HTMLFormElement} form
+         * @param {HTMLElement} [button] - clicked button (may be null)
+         * @param {string} action - delete or undelete
+         */
         delete: function (form, button, action) {
             Tickets.submitForm(form, {action: 'ticket/' + action}, function () {
                 if (button) button.disabled = true;
@@ -459,9 +534,14 @@ var Tickets = {
             });
         },
 
+/**
+         * Saves a ticket (draft/save/publish chosen by button name).
+         * @param {HTMLFormElement} form
+         * @param {HTMLElement} [button] - clicked button (may be null)
+         */
         save: function (form, button) {
             Tickets._trigger('tickets_before_ticket_save', [form, button]);
-            var action = 'ticket/';
+            let action = 'ticket/';
             switch (button ? button.name : '') {
                 case 'draft':
                     action += 'draft';
@@ -474,21 +554,21 @@ var Tickets = {
                     break;
             }
 
-            var setButtonsDisabled = function (disabled) {
-                Tickets._qsa('input[type="submit"], input[type="button"]', form).forEach(function (input) {
+            const setButtonsDisabled = function (disabled) {
+                Tickets.findAll('input[type="submit"], input[type="button"]', form).forEach(function (input) {
                     input.disabled = disabled;
                 });
             };
 
             Tickets.submitForm(form, {action: action}, function () {
                 setButtonsDisabled(true);
-                Tickets._qsa('.error', form).forEach(function (el) {
-                    el.textContent = '';
+                Tickets.findAll('.error', form).forEach(function (element) {
+                    element.textContent = '';
                 });
                 return true;
             }, function (response) {
                 Tickets._trigger('tickets_ticket_save', [response]);
-                var createForm = document.getElementById('ticketForm');
+                const createForm = document.getElementById('ticketForm');
                 if (createForm && createForm.classList.contains('create')) {
                     Tickets.autosave.release(createForm);
                 }
@@ -500,13 +580,13 @@ var Tickets = {
                     if (action == 'ticket/save') {
                         setButtonsDisabled(false);
                         if (response.data && response.data['content']) {
-                            var editor = document.getElementById('ticket-editor');
+                            const editor = document.getElementById('ticket-editor');
                             if (editor) {
                                 editor.value = response.data['content'];
                             }
                         }
-                        Tickets._qsa('#ticket-files-list .deleted').forEach(function (el) {
-                            el.remove();
+                        Tickets.findAll('#ticket-files-list .deleted').forEach(function (element) {
+                            element.remove();
                         });
                     } else if (response.data && response.data.redirect) {
                         document.location.href = response.data.redirect;
@@ -515,13 +595,13 @@ var Tickets = {
                     setButtonsDisabled(false);
                     Tickets.Message.error(response.message);
                     if (response.data) {
-                        for (var i in response.data) {
-                            if (!Object.prototype.hasOwnProperty.call(response.data, i)) {
+                        for (let index in response.data) {
+                            if (!Object.prototype.hasOwnProperty.call(response.data, index)) {
                                 continue;
                             }
-                            var field = response.data[i];
-                            var input = form.querySelector('[name="' + field.field + '"]');
-                            var elem = input ? input.parentElement.querySelector('.error') : null;
+                            const field = response.data[index];
+                            const input = form.querySelector('[name="' + field.field + '"]');
+                            let elem = input ? input.parentElement.querySelector('.error') : null;
                             if (!elem) {
                                 elem = document.getElementById(field.field + '-error');
                             }
@@ -534,6 +614,10 @@ var Tickets = {
             });
         },
 
+/**
+         * Toggles subscription to a ticket section.
+         * @param {number|string} section - section id
+         */
         subscribe: function (section) {
             if (section) {
                 Tickets.post({action: 'section/subscribe', section: section}, function (response) {
@@ -548,6 +632,12 @@ var Tickets = {
     },
 
     comment: {
+/**
+         * Renders a comment preview via comment/preview.
+         * @param {HTMLFormElement} form
+         * @param {HTMLElement} [button] - clicked button (may be null)
+         * @param {string} [thread_id] - CSS selector of the thread container
+         */
         preview: function (form, button, thread_id) {
             thread_id = thread_id || Tickets.threadId(form) || '';
             Tickets._trigger('tickets_before_comment_preview', [form, button]);
@@ -557,7 +647,7 @@ var Tickets = {
             }, function (response) {
                 Tickets._trigger('tickets_comment_preview', [response]);
                 if (button) button.disabled = false;
-                var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+                const placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
                 if (response.success) {
                     if (placeholder) {
                         placeholder.innerHTML = response.data.preview;
@@ -571,13 +661,19 @@ var Tickets = {
             return false;
         },
 
+/**
+         * Saves a comment via comment/save and inserts the result.
+         * @param {HTMLFormElement} form
+         * @param {HTMLElement} [button] - clicked button (may be null)
+         * @param {string} [thread_id] - CSS selector of the thread container
+         */
         save: function (form, button, thread_id) {
             thread_id = thread_id || Tickets.threadId(form) || '';
             Tickets._trigger('tickets_before_comment_save', [form, button]);
             Tickets.submitForm(form, {action: 'comment/save'}, function () {
                 clearInterval(window.timer);
-                Tickets._qsa('.error', form).forEach(function (el) {
-                    el.textContent = '';
+                Tickets.findAll('.error', form).forEach(function (element) {
+                    element.textContent = '';
                 });
                 if (button) button.disabled = true;
                 return true;
@@ -586,16 +682,16 @@ var Tickets = {
                 Tickets._trigger('tickets_comment_save', [response]);
                 if (response.success) {
                     Tickets.forms.comment(thread_id, false);
-                    var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+                    const placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
                     if (placeholder) {
                         placeholder.innerHTML = '';
                         placeholder.style.display = 'none';
                     }
-                    var editor = form.querySelector('#comment-editor');
+                    const editor = form.querySelector('#comment-editor');
                     if (editor) {
                         editor.value = '';
                     }
-                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
+                    Tickets.findAll(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                         link.style.display = '';
                     });
 
@@ -604,9 +700,9 @@ var Tickets = {
                         Tickets.Message.info(response.message);
                     } else if (response.data && response.data.comment) {
                         Tickets.comment.insert(thread_id, response.data.comment);
-                        var holder = document.createElement('div');
+                        const holder = document.createElement('div');
                         holder.innerHTML = response.data.comment;
-                        var inserted = holder.querySelector('[id]');
+                        const inserted = holder.querySelector('[id]');
                         Tickets.utils.goto(inserted ? inserted.id : '');
                     }
 
@@ -615,14 +711,14 @@ var Tickets = {
                 } else {
                     Tickets.Message.error(response.message);
                     if (response.data) {
-                        var errors = [];
-                        for (var i in response.data) {
-                            if (!Object.prototype.hasOwnProperty.call(response.data, i)) {
+                        const errors = [];
+                        for (let index in response.data) {
+                            if (!Object.prototype.hasOwnProperty.call(response.data, index)) {
                                 continue;
                             }
-                            var field = response.data[i];
-                            var input = form.querySelector('[name="' + field.field + '"]');
-                            var elem = input ? input.parentElement.querySelector('.error') : null;
+                            const field = response.data[index];
+                            const input = form.querySelector('[name="' + field.field + '"]');
+                            let elem = input ? input.parentElement.querySelector('.error') : null;
                             if (!elem) {
                                 elem = document.getElementById(field.field + '-error');
                             }
@@ -638,8 +734,8 @@ var Tickets = {
                     }
                 }
                 if (response.data && response.data.captcha) {
-                    var captchaInput = form.querySelector('input[name="captcha"]');
-                    var captchaLabel = document.querySelector(thread_id + ' #comment-captcha');
+                    const captchaInput = form.querySelector('input[name="captcha"]');
+                    const captchaLabel = document.querySelector(thread_id + ' #comment-captcha');
                     if (captchaInput) {
                         captchaInput.value = '';
                         captchaInput.focus();
@@ -652,26 +748,32 @@ var Tickets = {
             return false;
         },
 
+/**
+         * Polls for new comments in a thread and inserts them,
+         * re-polling while the server reports has_more.
+         * @param {string} [thread_id] - CSS selector of the thread container
+         * @returns {boolean}
+         */
         getlist: function (thread_id) {
             thread_id = thread_id || '';
-            var form = document.querySelector(thread_id + ' #comment-form');
-            var thread = form ? form.querySelector('[name="thread"]') : null;
+            const form = document.querySelector(thread_id + ' #comment-form');
+            const thread = form ? form.querySelector('[name="thread"]') : null;
             if (!thread) {
                 return false;
             }
             Tickets.tpanel.start(thread_id);
-            var fetchBatch = function () {
+            const fetchBatch = function () {
                 Tickets.post({action: 'comment/getlist', thread: thread.value}, function (response) {
-                    var comments = (response.data && response.data.comments) || {};
-                    for (var k in comments) {
-                        if (Object.prototype.hasOwnProperty.call(comments, k)) {
-                            Tickets.comment.insert(thread_id, comments[k], true);
+                    const comments = (response.data && response.data.comments) || {};
+                    for (let key in comments) {
+                        if (Object.prototype.hasOwnProperty.call(comments, key)) {
+                            Tickets.comment.insert(thread_id, comments[key], true);
                         }
                     }
-                    var root = Tickets.tpanel.root(thread_id);
-                    var count = root.querySelectorAll('.ticket-comment').length;
-                    Tickets._qsa('#comment-total, .ticket-comments-count', root).forEach(function (el) {
-                        el.textContent = count;
+                    const root = Tickets.tpanel.root(thread_id);
+                    const count = root.querySelectorAll('.ticket-comment').length;
+                    Tickets.findAll('#comment-total, .ticket-comments-count', root).forEach(function (element) {
+                        element.textContent = count;
                     });
 
                     // Server bounds each fetch (has_more): keep polling
@@ -687,6 +789,13 @@ var Tickets = {
             return true;
         },
 
+/**
+         * Inserts or replaces a comment HTML node in its thread tree,
+         * preserving children when replacing.
+         * @param {string|Object} thread_id - container selector, or the HTML string itself
+         * @param {string} [data] - comment HTML
+         * @param {boolean} [remove] - drop the existing node and re-insert fresh
+         */
         insert: function (thread_id, data, remove) {
             if (typeof thread_id === 'object' || (typeof thread_id === 'string' && thread_id.indexOf('<') === 0)) {
                 remove = data;
@@ -694,25 +803,25 @@ var Tickets = {
                 thread_id = '';
             }
             thread_id = thread_id || '';
-            var scope = thread_id ? document.querySelector(thread_id) : document;
-            var wrapper = document.createElement('div');
+            const scope = thread_id ? document.querySelector(thread_id) : document;
+            const wrapper = document.createElement('div');
             wrapper.innerHTML = String(data).trim();
-            var comment = wrapper.firstElementChild;
+            const comment = wrapper.firstElementChild;
             if (!comment) {
                 return;
             }
-            var parent = comment.getAttribute('data-parent');
-            var id = comment.getAttribute('id');
-            var exists = id ? document.getElementById(id) : null;
-            var children = '';
+            let parent = comment.getAttribute('data-parent');
+            const id = comment.getAttribute('id');
+            const exists = id ? document.getElementById(id) : null;
+            let children = '';
 
             if (exists) {
-                var np = exists.dataset.newparent;
-                if (np) {
-                    comment.setAttribute('data-newparent', np);
+                const newParentID = exists.dataset.newparent;
+                if (newParentID) {
+                    comment.setAttribute('data-newparent', newParentID);
                 }
                 if (remove) {
-                    var list = exists.querySelector('.comments-list');
+                    const list = exists.querySelector('.comments-list');
                     children = list ? list.innerHTML : '';
                     exists.remove();
                 } else {
@@ -721,7 +830,7 @@ var Tickets = {
                 }
             }
 
-            var commentsRoot = scope.querySelector('#comments');
+            const commentsRoot = scope.querySelector('#comments');
             if (!commentsRoot) {
                 return;
             }
@@ -736,7 +845,7 @@ var Tickets = {
             } else if (parent == 0) {
                 commentsRoot.appendChild(comment);
             } else {
-                var pcomm = scope.querySelector('#comment-' + parent);
+                const pcomm = scope.querySelector('#comment-' + parent);
                 if (!pcomm) {
                     commentsRoot.appendChild(comment);
                 } else {
@@ -744,8 +853,8 @@ var Tickets = {
                         parent = pcomm.dataset.newparent;
                         comment.setAttribute('data-newparent', parent);
                     } else if (TicketsConfig.thread_depth) {
-                        var level = 0;
-                        var ancestor = pcomm.parentElement;
+                        let level = 0;
+                        let ancestor = pcomm.parentElement;
                         while (ancestor) {
                             if (ancestor.classList && ancestor.classList.contains('ticket-comment')) {
                                 level++;
@@ -757,7 +866,7 @@ var Tickets = {
                             comment.setAttribute('data-newparent', parent);
                         }
                     }
-                    var targetList = scope.querySelector('#comment-' + parent + ' > .comments-list')
+                    const targetList = scope.querySelector('#comment-' + parent + ' > .comments-list')
                         || scope.querySelector('#comment-' + parent + ' > div > .comments-list');
                     if (targetList) {
                         targetList.appendChild(comment);
@@ -768,14 +877,18 @@ var Tickets = {
             }
 
             if (children) {
-                var inserted = document.getElementById(id);
-                var insertedList = inserted ? inserted.querySelector('.comments-list') : null;
+                const inserted = document.getElementById(id);
+                const insertedList = inserted ? inserted.querySelector('.comments-list') : null;
                 if (insertedList) {
                     insertedList.innerHTML = children;
                 }
             }
         },
 
+/**
+         * Toggles subscription to a comment thread.
+         * @param {Element} thread - hidden thread input element
+         */
         subscribe: function (thread) {
             if (thread) {
                 Tickets.post({action: 'comment/subscribe', thread: thread.value}, function (response) {
@@ -790,6 +903,10 @@ var Tickets = {
     },
 
     author: {
+/**
+         * Toggles subscription to an author.
+         * @param {number|string} author - author id
+         */
         subscribe: function (author) {
             if (author) {
                 Tickets.post({action: 'author/subscribe', author: author}, function (response) {
@@ -804,48 +921,53 @@ var Tickets = {
     },
 
     forms: {
+/**
+         * Opens the comment form as a reply to the given comment.
+         * @param {number|string} comment_id
+         * @returns {boolean}
+         */
         reply: function (comment_id) {
-            var thread_id = Tickets.threadId('#comment-' + comment_id);
-            var newLink = document.querySelector(thread_id + ' #comment-new-link');
+            let thread_id = Tickets.threadId('#comment-' + comment_id);
+            const newLink = document.querySelector(thread_id + ' #comment-new-link');
             if (newLink) {
                 newLink.style.display = '';
             }
 
             clearInterval(window.timer);
-            var form = document.querySelector(thread_id + ' #comment-form');
+            const form = document.querySelector(thread_id + ' #comment-form');
             if (!form) {
                 return false;
             }
-            var time = form.querySelector('.time');
+            let time = form.querySelector('.time');
             if (time) {
                 time.textContent = '';
             }
-            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
+            Tickets.findAll(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                 link.style.display = '';
             });
 
-            var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+            const placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
             if (placeholder) {
                 placeholder.style.display = 'none';
             }
-            var replyParentInput = form.querySelector('input[name="parent"]');
-            var replyIdInput = form.querySelector('input[name="id"]');
+            const replyParentInput = form.querySelector('input[name="parent"]');
+            const replyIdInput = form.querySelector('input[name="id"]');
             if (replyParentInput) replyParentInput.value = comment_id;
             if (replyIdInput) replyIdInput.value = 0;
             if (!TicketsConfig.thread_tree && !TicketsConfig.enable_editor) {
-                var bodyEl = document.querySelector(thread_id + ' #comment-' + comment_id + ' .ticket-comment-body');
-                var parentText = bodyEl ? bodyEl.textContent.trim() : '';
+                const bodyEl = document.querySelector(thread_id + ' #comment-' + comment_id + ' .ticket-comment-body');
+                const parentText = bodyEl ? bodyEl.textContent.trim() : '';
                 if (parentText) {
-                    var encoder = document.createElement('div');
+                    const encoder = document.createElement('div');
                     encoder.textContent = parentText;
-                    var quote = '<blockquote>' + encoder.innerHTML + '</blockquote>\n\n';
-                    var editor = form.querySelector('textarea[name="text"]');
+                    const quote = '<blockquote>' + encoder.innerHTML + '</blockquote>\n\n';
+                    const editor = form.querySelector('textarea[name="text"]');
                     editor.value = quote + editor.value;
                 }
             }
             if (typeof Tickets.StartPlupload != 'undefined') {
-                Tickets._qsa(thread_id + ' #ticket-files-list .ticket-file').forEach(function (el) {
-                    el.remove();
+                Tickets.findAll(thread_id + ' #ticket-files-list .ticket-file').forEach(function (element) {
+                    element.remove();
                 });
                 if (Tickets.Uploader && Tickets.Uploader.destroy) {
                     Tickets.Uploader.destroy();
@@ -853,17 +975,17 @@ var Tickets = {
                 Tickets.StartPlupload();
             }
 
-            var reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
+            const reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
             if (reply && form.parentNode) {
                 form.parentNode.insertBefore(form, reply.nextSibling);
             }
             form.style.display = '';
             if (reply) {
-                Tickets._qsa('a, button', reply).forEach(function (link) {
+                Tickets.findAll('a, button', reply).forEach(function (link) {
                     link.style.display = 'none';
                 });
             }
-            var ancestor = reply ? reply.parentElement : null;
+            let ancestor = reply ? reply.parentElement : null;
             while (ancestor) {
                 if (ancestor.classList && ancestor.classList.contains('ticket-comment')) {
                     ancestor.classList.remove('ticket-comment-new');
@@ -871,7 +993,7 @@ var Tickets = {
                 ancestor = ancestor.parentElement;
             }
 
-            var commentEditor = form.querySelector('#comment-editor');
+            const commentEditor = form.querySelector('#comment-editor');
             if (commentEditor) {
                 commentEditor.value = '';
                 commentEditor.focus();
@@ -879,6 +1001,12 @@ var Tickets = {
             return false;
         },
 
+/**
+         * Resets and shows the comment form for a new top-level comment.
+         * @param {string} [thread_id] - CSS selector of the thread container
+         * @param {boolean} [focus] - focus the editor afterwards
+         * @returns {boolean}
+         */
         comment: function (thread_id, focus) {
             if (typeof thread_id === 'boolean' || thread_id === undefined) {
                 focus = thread_id;
@@ -890,47 +1018,47 @@ var Tickets = {
             }
             clearInterval(window.timer);
 
-            var newLink = document.querySelector(thread_id + ' #comment-new-link');
+            const newLink = document.querySelector(thread_id + ' #comment-new-link');
             if (newLink) {
                 newLink.style.display = 'none';
             }
 
-            var form = document.querySelector(thread_id + ' #comment-form');
+            const form = document.querySelector(thread_id + ' #comment-form');
             if (!form) {
                 return false;
             }
-            var time = form.querySelector('.time');
+            let time = form.querySelector('.time');
             if (time) {
                 time.textContent = '';
             }
-            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
+            Tickets.findAll(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                 link.style.display = '';
             });
 
-            var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+            const placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
             if (placeholder) {
                 placeholder.style.display = 'none';
             }
-            var parentInput = form.querySelector('input[name="parent"]');
-            var idInput = form.querySelector('input[name="id"]');
+            const parentInput = form.querySelector('input[name="parent"]');
+            const idInput = form.querySelector('input[name="id"]');
             if (parentInput) parentInput.value = 0;
             if (idInput) idInput.value = 0;
             if (typeof Tickets.StartPlupload != 'undefined') {
-                Tickets._qsa(thread_id + ' #ticket-files-list .ticket-file').forEach(function (el) {
-                    el.remove();
+                Tickets.findAll(thread_id + ' #ticket-files-list .ticket-file').forEach(function (element) {
+                    element.remove();
                 });
                 if (Tickets.Uploader && Tickets.Uploader.destroy) {
                     Tickets.Uploader.destroy();
                 }
                 Tickets.StartPlupload();
             }
-            var formPlaceholder = document.querySelector(thread_id + ' #comment-form-placeholder');
+            const formPlaceholder = document.querySelector(thread_id + ' #comment-form-placeholder');
             if (formPlaceholder && formPlaceholder.parentNode) {
                 formPlaceholder.parentNode.insertBefore(form, formPlaceholder.nextSibling);
             }
             form.style.display = '';
 
-            var commentEditor = form.querySelector('#comment-editor');
+            const commentEditor = form.querySelector('#comment-editor');
             if (commentEditor) {
                 commentEditor.value = '';
                 if (focus) {
@@ -940,39 +1068,44 @@ var Tickets = {
             return false;
         },
 
+/**
+         * Loads a comment via comment/get and opens the form for editing.
+         * @param {number|string} comment_id
+         * @returns {boolean}
+         */
         edit: function (comment_id) {
-            var thread_id = Tickets.threadId('#comment-' + comment_id);
-            var newLink = document.querySelector(thread_id + ' #comment-new-link');
+            let thread_id = Tickets.threadId('#comment-' + comment_id);
+            const newLink = document.querySelector(thread_id + ' #comment-new-link');
             if (newLink) {
                 newLink.style.display = '';
             }
 
-            var threadInput = document.querySelector(thread_id + ' #comment-form [name="thread"]');
-            var formKeyInput = document.querySelector(thread_id + ' #comment-form [name="form_key"]');
-            var thread = threadInput ? threadInput.value : '';
-            var form_key = formKeyInput ? formKeyInput.value : '';
+            const threadInput = document.querySelector(thread_id + ' #comment-form [name="thread"]');
+            const formKeyInput = document.querySelector(thread_id + ' #comment-form [name="form_key"]');
+            const thread = threadInput ? threadInput.value : '';
+            const form_key = formKeyInput ? formKeyInput.value : '';
             Tickets.post({action: 'comment/get', id: comment_id, thread: thread, form_key: form_key}, function (response) {
                 if (!response.success) {
                     Tickets.Message.error(response.message);
                 } else {
                     clearInterval(window.timer);
-                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
+                    Tickets.findAll(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                         link.style.display = '';
                     });
-                    var form = document.querySelector(thread_id + ' #comment-form');
+                    const form = document.querySelector(thread_id + ' #comment-form');
                     if (!form) {
                         return;
                     }
-                    var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+                    const placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
                     if (placeholder) {
                         placeholder.style.display = 'none';
                     }
-                    var editParentInput = form.querySelector('input[name="parent"]');
-                    var editIdInput = form.querySelector('input[name="id"]');
+                    const editParentInput = form.querySelector('input[name="parent"]');
+                    const editIdInput = form.querySelector('input[name="id"]');
                     if (editParentInput) editParentInput.value = 0;
                     if (editIdInput) editIdInput.value = comment_id;
                     if (typeof Tickets.StartPlupload != 'undefined') {
-                        var filesBox = document.querySelector(thread_id + ' .comment-form-files');
+                        const filesBox = document.querySelector(thread_id + ' .comment-form-files');
                         if (filesBox && response.data.files) {
                             filesBox.innerHTML = response.data.files;
                         }
@@ -982,8 +1115,8 @@ var Tickets = {
                         Tickets.StartPlupload(comment_id);
                     }
 
-                    var reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
-                    var timeLeft = form.querySelector('.time');
+                    const reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
+                    const timeLeft = form.querySelector('.time');
 
                     if (timeLeft) {
                         timeLeft.textContent = '';
@@ -993,26 +1126,26 @@ var Tickets = {
                     }
                     form.style.display = '';
                     if (reply) {
-                        Tickets._qsa('a, button', reply).forEach(function (link) {
+                        Tickets.findAll('a, button', reply).forEach(function (link) {
                             link.style.display = 'none';
                         });
                     }
 
-                    var commentEditor = form.querySelector('#comment-editor');
+                    const commentEditor = form.querySelector('#comment-editor');
                     if (commentEditor) {
                         commentEditor.value = response.data.raw || '';
                         commentEditor.focus();
                     }
-                    var nameInput = form.querySelector('[name="name"]');
+                    const nameInput = form.querySelector('[name="name"]');
                     if (response.data.name && nameInput) {
                         nameInput.value = response.data.name;
                     }
-                    var emailInput = form.querySelector('[name="email"]');
+                    const emailInput = form.querySelector('[name="email"]');
                     if (response.data.email && emailInput) {
                         emailInput.value = response.data.email;
                     }
 
-                    var time = response.data.time;
+                    let time = response.data.time;
                     window.timer = setInterval(function () {
                         if (time > 0) {
                             time -= 1;
@@ -1035,22 +1168,23 @@ var Tickets = {
 
     utils: {
         timer: function (diff) {
-            var days = Math.floor(diff / (60 * 60 * 24));
-            var hours = Math.floor(diff / (60 * 60));
-            var mins = Math.floor(diff / (60));
-            var secs = Math.floor(diff);
+            const totalDays = Math.floor(diff / (60 * 60 * 24));
+            const totalHours = Math.floor(diff / (60 * 60));
+            const totalMinutes = Math.floor(diff / (60));
+            const totalSeconds = Math.floor(diff);
 
-            var hh = hours - days * 24;
-            var mm = mins - hours * 60;
-            var ss = secs - mins * 60;
+            const days = totalDays;
+            const hours = totalHours - totalDays * 24;
+            const minutes = totalMinutes - totalHours * 60;
+            const seconds = totalSeconds - totalMinutes * 60;
 
-            var result = [];
+            const result = [];
 
-            if (hh > 0) {
-                result.push(hh ? this.addzero(hh) : '00');
+            if (hours > 0) {
+                result.push(hours ? this.addzero(hours) : '00');
             }
-            result.push(mm ? this.addzero(mm) : '00');
-            result.push(ss ? this.addzero(ss) : '00');
+            result.push(minutes ? this.addzero(minutes) : '00');
+            result.push(seconds ? this.addzero(seconds) : '00');
 
             return result.join(':');
         },
@@ -1060,9 +1194,9 @@ var Tickets = {
         },
 
         goto: function (id) {
-            var el = id ? document.getElementById(id) : null;
-            if (el) {
-                el.scrollIntoView({behavior: 'smooth', block: 'start'});
+            const element = id ? document.getElementById(id) : null;
+            if (element) {
+                element.scrollIntoView({behavior: 'smooth', block: 'start'});
             }
         }
     }
@@ -1071,9 +1205,13 @@ var Tickets = {
 
 Tickets.Message = {
     _container: null,
+    /**
+     * Lazily creates the aria-live toast container.
+     * @returns {HTMLElement}
+     */
     _ensure: function () {
         if (!this._container) {
-            var container = document.createElement('div');
+            const container = document.createElement('div');
             container.id = 'tickets-messages';
             container.setAttribute('aria-live', 'polite');
             container.setAttribute('role', 'status');
@@ -1082,47 +1220,54 @@ Tickets.Message = {
         }
         return this._container;
     },
+    /**
+     * Shows a toast. Message HTML is server-generated (field errors
+     * are joined with <br/>), same trust level as the jGrowl era.
+     * @param {string} message
+     * @param {string} theme - tickets-message-* modifier class
+     */
     _show: function (message, theme) {
         if (!message) {
             return;
         }
-        var box = this._ensure();
-        var el = document.createElement('div');
-        el.className = 'tickets-message ' + theme;
+        const box = this._ensure();
+        const element = document.createElement('div');
+        element.className = 'tickets-message ' + theme;
         // Server messages may legitimately contain <br/> (field error
         // lists are joined with it); same trust level as jGrowl had.
-        el.innerHTML = message;
-        var close = document.createElement('button');
+        element.innerHTML = message;
+        const close = document.createElement('button');
         close.type = 'button';
         close.className = 'tickets-message-close';
         close.textContent = '×';
         close.setAttribute('aria-label', TicketsConfig.close_all_message || 'Close');
         close.addEventListener('click', function () {
-            el.remove();
+            element.remove();
             Tickets.Message._syncCloser();
         });
-        el.appendChild(close);
-        box.appendChild(el);
+        element.appendChild(close);
+        box.appendChild(element);
         setTimeout(function () {
-            if (el.parentNode) {
-                el.remove();
+            if (element.parentNode) {
+                element.remove();
             }
             Tickets.Message._syncCloser();
         }, 6000);
         this._syncCloser();
     },
+    /** Shows the close-all button while more than one toast is open. */
     _syncCloser: function () {
         if (!this._container) {
             return;
         }
-        var closer = this._container.querySelector('.tickets-messages-close-all');
-        var toasts = this._container.querySelectorAll('.tickets-message').length;
+        let closer = this._container.querySelector('.tickets-messages-close-all');
+        const toasts = this._container.querySelectorAll('.tickets-message').length;
         if (toasts > 1 && !closer) {
             closer = document.createElement('button');
             closer.type = 'button';
             closer.className = 'tickets-messages-close-all';
             closer.textContent = TicketsConfig.close_all_message || 'Close all';
-            var self = this;
+            const self = this;
             closer.addEventListener('click', function () {
                 self.close();
             });
@@ -1131,15 +1276,19 @@ Tickets.Message = {
             closer.remove();
         }
     },
+    /** @param {string} message */
     success: function (message) {
         this._show(message, 'tickets-message-success');
     },
+    /** @param {string} message */
     error: function (message) {
         this._show(message, 'tickets-message-error');
     },
+    /** @param {string} message */
     info: function (message) {
         this._show(message, 'tickets-message-info');
     },
+    /** Dismisses all toasts. */
     close: function () {
         if (this._container) {
             this._container.innerHTML = '';
@@ -1161,9 +1310,9 @@ Tickets.Vote = {
             negative: 'negative'
         },
         vote: function (link, id, value) {
-            var parent = link.parentElement;
-            var options = this.options;
-            var rating = parent.querySelector('.' + options.rating);
+            let parent = link.parentElement;
+            const options = this.options;
+            const rating = parent.querySelector('.' + options.rating);
             if (parent.classList.contains(options.inactive)) {
                 return false;
             }
@@ -1202,9 +1351,9 @@ Tickets.Vote = {
             negative: 'negative'
         },
         vote: function (link, id, value) {
-            var parent = link.parentElement;
-            var options = this.options;
-            var rating = parent.querySelector('.' + options.rating);
+            let parent = link.parentElement;
+            const options = this.options;
+            const rating = parent.querySelector('.' + options.rating);
             if (parent.classList.contains(options.inactive)) {
                 return false;
             }
@@ -1243,7 +1392,7 @@ Tickets.Star = {
             unstared: 'unstared'
         },
         star: function (link, id, value) {
-            var options = this.options;
+            const options = this.options;
 
             Tickets.post({action: 'comment/star', id: id}, function (response) {
                 if (response.success) {
@@ -1264,8 +1413,8 @@ Tickets.Star = {
             count: 'ticket-star-count'
         },
         star: function (link, id, value) {
-            var options = this.options;
-            var count = link.parentElement.querySelector('.' + this.options.count);
+            const options = this.options;
+            const count = link.parentElement.querySelector('.' + this.options.count);
 
             Tickets.post({action: 'ticket/star', id: id}, function (response) {
                 if (response.success) {
@@ -1286,9 +1435,14 @@ Tickets.Star = {
 
 
 
-Tickets.threadId = function (el) {
-    var holder = el && el.closest ? el.closest('.comments-thread') : null;
-    var id = holder ? holder.id : '';
+/**
+ * CSS selector for the comments thread containing an element.
+ * @param {Element} element
+ * @returns {string} `#thread-id` or an empty string
+ */
+Tickets.threadId = function (element) {
+    const holder = element && element.closest ? element.closest('.comments-thread') : null;
+    const id = holder ? holder.id : '';
     if (!id) {
         return '';
     }
@@ -1301,45 +1455,56 @@ Tickets.tpanel = {
     new_comments: '.tpanel-new',
     class_new: 'ticket-comment-new',
 
+    /**
+     * @param {string} [thread_id]
+     * @returns {Element|null} thread element, or the first thread when empty
+     */
     root: function (thread_id) {
         return thread_id ? document.querySelector(thread_id) : document.querySelector('.comments-thread');
     },
 
+    /**
+     * @param {string} [thread_id]
+     * @returns {Element[]} affected thread roots (all threads when empty)
+     */
     _roots: function (thread_id) {
         if (thread_id) {
-            var root = document.querySelector(thread_id);
+            const root = document.querySelector(thread_id);
             return root ? [root] : [];
         }
-        return Tickets._qsa('.comments-thread');
+        return Tickets.findAll('.comments-thread');
     },
 
+/**
+     * Binds the tpanel refresh/new-comments controls once.
+     */
     initialize: function () {
         if (TicketsConfig.tpanel) {
-            Tickets._qsa(this.wrapper).forEach(function (el) {
-                el.style.display = '';
+            Tickets.findAll(this.wrapper).forEach(function (element) {
+                element.style.display = '';
             });
             this.stop('');
         }
 
         document.addEventListener('click', function (event) {
-            var refreshEl = event.target.closest ? event.target.closest('.comments-thread ' + Tickets.tpanel.refresh) : null;
+            const refreshEl = event.target.closest ? event.target.closest('.comments-thread ' + Tickets.tpanel.refresh) : null;
             if (!refreshEl) {
                 return;
             }
-            var thread_id = Tickets.threadId(refreshEl);
-            Tickets._qsa('.' + Tickets.tpanel.class_new, Tickets.tpanel.root(thread_id)).forEach(function (el) {
-                el.classList.remove(Tickets.tpanel.class_new);
+            let thread_id = Tickets.threadId(refreshEl);
+            Tickets.findAll('.' + Tickets.tpanel.class_new, Tickets.tpanel.root(thread_id)).forEach(function (element) {
+                element.classList.remove(Tickets.tpanel.class_new);
             });
             Tickets.comment.getlist(thread_id);
         });
 
         document.addEventListener('click', function (event) {
-            var newEl = event.target.closest ? event.target.closest('.comments-thread ' + Tickets.tpanel.new_comments) : null;
+            const newEl = event.target.closest ? event.target.closest('.comments-thread ' + Tickets.tpanel.new_comments) : null;
             if (!newEl) {
                 return;
             }
-            var thread_id = Tickets.threadId(newEl);
-            var elem = Tickets.tpanel.root(thread_id).querySelector('.' + Tickets.tpanel.class_new);
+            let thread_id = Tickets.threadId(newEl);
+            let elem = Tickets.tpanel.root(thread_id).querySelector('.' + Tickets.tpanel.class_new);
             if (!elem) {
                 return;
             }
@@ -1348,7 +1513,7 @@ Tickets.tpanel = {
                 elem.classList.remove(Tickets.tpanel.class_new);
             }, 1000);
 
-            var count = parseInt(newEl.textContent, 10);
+            const count = parseInt(newEl.textContent, 10);
             if (count > 1) {
                 newEl.textContent = count - 1;
             } else {
@@ -1358,22 +1523,24 @@ Tickets.tpanel = {
         });
     },
 
+    /** Marks the refresh control of the thread(s) as loading. */
     start: function (thread_id) {
         thread_id = thread_id || '';
         this._roots(thread_id).forEach(function (root) {
-            var refresh = root.querySelector(Tickets.tpanel.refresh);
+            const refresh = root.querySelector(Tickets.tpanel.refresh);
             if (refresh) {
                 refresh.classList.add('loading');
             }
         });
     },
 
+    /** Stops the spinner and syncs the new-comments badge count. */
     stop: function (thread_id) {
         thread_id = thread_id || '';
-        var self = this;
+        const self = this;
         this._roots(thread_id).forEach(function (root) {
-            var count = root.querySelectorAll('.' + self.class_new).length;
-            var badge = root.querySelector(self.new_comments);
+            const count = root.querySelectorAll('.' + self.class_new).length;
+            const badge = root.querySelector(self.new_comments);
             if (badge) {
                 if (count > 0) {
                     badge.textContent = count;
@@ -1382,7 +1549,7 @@ Tickets.tpanel = {
                     badge.style.display = 'none';
                 }
             }
-            var refresh = root.querySelector(self.refresh);
+            const refresh = root.querySelector(self.refresh);
             if (refresh) {
                 refresh.classList.remove('loading');
             }
