@@ -56,14 +56,6 @@ class SmokeSnippetsTest extends ModxTestCase
         $section = self::$modx->getObject('TicketsSection', $this->sectionId);
         $this->assertNotEmpty($section, 'Smoke TicketsSection was not persisted');
         $this->created[] = $section;
-        fwrite(STDERR, "\nDEBUG section pre-fix: " . json_encode(array(
-            'class_key' => $section->get('class_key'),
-            'published' => $section->get('published'),
-            'publishedon' => $section->get('publishedon'),
-            'deleted' => $section->get('deleted'),
-            'context_key' => $section->get('context_key'),
-            'uri' => $section->get('uri'),
-        )) . "\n");
 
         $ticketResponse = self::$modx->runProcessor('resource/create', array(
             'pagetitle' => '__test_smoke_ticket',
@@ -84,20 +76,9 @@ class SmokeSnippetsTest extends ModxTestCase
         $ticket = self::$modx->getObject('Ticket', $this->ticketId);
         $this->assertNotEmpty($ticket, 'Smoke Ticket was not persisted');
         $this->created[] = $ticket;
-        fwrite(STDERR, "\nDEBUG ticket pre-fix: " . json_encode(array(
-            'class_key' => $ticket->get('class_key'),
-            'published' => $ticket->get('published'),
-            'publishedon' => $ticket->get('publishedon'),
-            'deleted' => $ticket->get('deleted'),
-            'hidemenu' => $ticket->get('hidemenu'),
-            'context_key' => $ticket->get('context_key'),
-            'parent' => $ticket->get('parent'),
-            'uri' => $ticket->get('uri'),
-        )) . "\n");
-        // resource/create in API mode runs as guest and may reset
-        // published=0 (no publish_document permission); list
-        // snippets only return published resources, so publish the
-        // fixtures explicitly.
+        // Ensure published visibility regardless of the user context
+        // the processors ran in; list snippets only return published
+        // resources.
         foreach (array($section, $ticket) as $fixture) {
             $fixture->set('published', 1);
             $fixture->set('publishedon', date('Y-m-d H:i:s'));
@@ -119,67 +100,6 @@ class SmokeSnippetsTest extends ModxTestCase
         self::$modx->cacheManager->clearCache();
 
         parent::tearDown();
-    }
-
-    /**
-     * TEMP diagnostic (remove after the fixture visibility issue is
-     * understood): dumps the persisted fixture fields and counts
-     * that list snippets should match.
-     */
-    public function testDebugFixtureVisibility(): void
-    {
-        $ticket = self::$modx->getObject('Ticket', $this->ticketId);
-        $section = self::$modx->getObject('TicketsSection', $this->sectionId);
-        $fields = array(
-            'ticket_class_key' => $ticket->get('class_key'),
-            'ticket_published' => $ticket->get('published'),
-            'ticket_publishedon' => $ticket->get('publishedon'),
-            'ticket_deleted' => $ticket->get('deleted'),
-            'ticket_hidemenu' => $ticket->get('hidemenu'),
-            'ticket_context_key' => $ticket->get('context_key'),
-            'ticket_parent' => $ticket->get('parent'),
-            'ticket_uri' => $ticket->get('uri'),
-            'ticket_template' => $ticket->get('template'),
-            'section_class_key' => $section->get('class_key'),
-            'section_published' => $section->get('published'),
-            'count_ticket_class' => self::$modx->getCount('Ticket', array('class_key' => 'Ticket')),
-            'count_ticket_parent' => self::$modx->getCount('Ticket', array('parent' => $this->sectionId)),
-            'ids_getTickets' => $this->runTicketsSnippet('getTickets', array(
-                'parents' => $this->sectionId,
-                'returnIds' => 1,
-            )),
-        );
-        fwrite(STDERR, "\nDEBUG fixture: " . json_encode($fields) . "\n");
-        $snippetReturnData = (string)$this->runTicketsSnippet('getTickets', array(
-            'parents' => $this->sectionId,
-            'return' => 'data',
-        ));
-        $snippetDefault = (string)$this->runTicketsSnippet('getTickets', array(
-            'parents' => $this->sectionId,
-        ));
-        $pdoFetch = self::$modx->getService('pdoFetch');
-        $snippetSql = ($pdoFetch && method_exists($pdoFetch, 'getSql')) ? $pdoFetch->getSql() : null;
-        fwrite(STDERR, "\nDEBUG sqlAfterSnippet: " . $snippetSql . "\n");
-        $directRows = null;
-        if ($pdoFetch) {
-            $pdoFetch->setConfig(array(
-                'class' => 'Ticket',
-                'return' => 'data',
-                'parents' => $this->sectionId,
-                'where' => json_encode(array('class_key' => 'Ticket')),
-            ));
-            $directRows = $pdoFetch->run();
-        }
-        $cfg = ($pdoFetch && isset($pdoFetch->config) && is_array($pdoFetch->config))
-            ? array_intersect_key($pdoFetch->config, array_flip(array('return', 'tpl', 'fastMode', 'class', 'parents')))
-            : null;
-        fwrite(STDERR, "\nDEBUG render2: snippetReturnDataLen=" . strlen($snippetReturnData)
-            . " snippetDefaultLen=" . strlen($snippetDefault)
-            . " directRows=" . json_encode(is_array($directRows) ? array_map(function ($r) {
-                return isset($r['pagetitle']) ? $r['pagetitle'] : '?';
-            }, $directRows) : $directRows)
-            . " cfgAfter=" . json_encode($cfg) . "\n");
-        $this->assertSame('Ticket', $ticket->get('class_key'));
     }
 
     public function testSmokeGetTickets(): void
