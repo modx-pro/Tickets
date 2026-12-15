@@ -93,8 +93,18 @@ class SmokeSnippetsTest extends ModxTestCase
         ) as $totalKey) {
             if (!self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1]))) {
                 $total = self::$modx->newObject('TicketTotal');
-                $total->fromArray(array('id' => $totalKey[0], 'class' => $totalKey[1]));
-                $total->save();
+                $total->fromArray(array(
+                    'id' => $totalKey[0],
+                    'class' => $totalKey[1],
+                    'tickets' => 0,
+                    'comments' => 0,
+                    'views' => 0,
+                    'stars' => 0,
+                    'rating' => 0,
+                    'rating_plus' => 0,
+                    'rating_minus' => 0,
+                ));
+                $this->assertNotFalse($total->save(), 'Smoke TicketTotal was not saved');
             }
         }
 
