@@ -185,7 +185,8 @@ list($code, $body) = $http('POST', $actionUrl, array(
     'email' => 'smoke@example.test',
 ));
 $decoded = json_decode($body, true);
-if (!empty($decoded['success']) || strpos((string)($decoded['message'] ?? ''), 'Access denied') === false) {
+$denialMessage = (string)($decoded['message'] ?? '');
+if (!empty($decoded['success']) || ($denialMessage !== 'access_denied' && strpos($denialMessage, 'Access denied') === false)) {
     $cleanup();
     $fail('comment/save without csrf_token was not denied with access_denied: ' . $body);
 }
@@ -228,7 +229,8 @@ echo "HTTP_SMOKE mutation with token accepted (comment #{$commentId})\n";
 $ratingBefore = (int)$modx->getObject('TicketComment', $commentId)->get('rating');
 list($code, $body) = $http('GET', $actionUrl . '?action=comment/vote&id=' . $commentId . '&value=1');
 $decoded = json_decode($body, true);
-if (!empty($decoded['success']) || strpos((string)($decoded['message'] ?? ''), 'Access denied') === false) {
+$denialMessage = (string)($decoded['message'] ?? '');
+if (!empty($decoded['success']) || ($denialMessage !== 'access_denied' && strpos($denialMessage, 'Access denied') === false)) {
     $fail('GET comment/vote mutation was not denied with access_denied: ' . $body);
 }
 $ratingAfter = (int)$modx->getObject('TicketComment', $commentId)->get('rating');

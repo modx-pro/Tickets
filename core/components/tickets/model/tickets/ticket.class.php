@@ -778,6 +778,11 @@ class Ticket extends modResource
      */
     public function remove(array $ancestors = array())
     {
+        // TicketLatest feeds must not keep listing deleted tickets (#254).
+        $latestVersion = (int)$this->xpdo->cacheManager->get('tickets/latest.version');
+        $latestVersion++;
+        $this->xpdo->cacheManager->set('tickets/latest.version', $latestVersion);
+
         $collection = $this->xpdo->getIterator('TicketThread', array('name' => 'resource-' . $this->id));
         /** @var TicketThread $item */
         foreach ($collection as $item) {

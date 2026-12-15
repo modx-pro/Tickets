@@ -43,8 +43,10 @@ class TicketThreadUndeleteProcessor extends modObjectUpdateProcessor
      */
     public function afterSave()
     {
-        $this->modx->cacheManager->delete('tickets/latest.comments');
-        $this->modx->cacheManager->delete('tickets/latest.tickets');
+        if ($Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/')) {
+            $Tickets->bumpLatestCacheVersion();
+        }
 
         return true;
     }

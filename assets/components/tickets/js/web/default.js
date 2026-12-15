@@ -481,17 +481,27 @@ var Tickets = {
                 return false;
             }
             Tickets.tpanel.start(thread_id);
-            $.post(TicketsConfig.actionUrl, {action: 'comment/getlist', thread: thread.val()}, function (response) {
-                for (var k in response.data.comments) {
-                    if (response.data.comments.hasOwnProperty(k)) {
-                        Tickets.comment.insert(thread_id, response.data.comments[k], true);
+            var fetchBatch = function () {
+                $.post(TicketsConfig.actionUrl, {action: 'comment/getlist', thread: thread.val()}, function (response) {
+                    var comments = (response.data && response.data.comments) || {};
+                    for (var k in comments) {
+                        if (comments.hasOwnProperty(k)) {
+                            Tickets.comment.insert(thread_id, comments[k], true);
+                        }
                     }
-                }
-                var count = $(thread_id + ' .ticket-comment').length;
-                $(thread_id + ' #comment-total, ' + thread_id + ' .ticket-comments-count').text(count);
+                    var count = $(thread_id + ' .ticket-comment').length;
+                    $(thread_id + ' #comment-total, ' + thread_id + ' .ticket-comments-count').text(count);
 
-                Tickets.tpanel.stop(thread_id);
-            }, 'json');
+                    // Server bounds each fetch (has_more): keep polling
+                    // until the unseen backlog is drained (#255).
+                    if (response.data && response.data.has_more && Object.keys(comments).length > 0) {
+                        fetchBatch();
+                        return;
+                    }
+                    Tickets.tpanel.stop(thread_id);
+                }, 'json');
+            };
+            fetchBatch();
             return true;
         },
 

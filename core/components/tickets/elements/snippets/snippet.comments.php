@@ -53,12 +53,21 @@ if (!empty($allowGuest) && !isset($_SESSION['TicketComments'])) {
 }
 
 // Migrate authors to subscription system
+$threadSnapshot = array($thread->get('resource'), $thread->get('properties'), $thread->get('subscribers'));
 if (!is_array($thread->get('subscribers'))) {
     $thread->set('subscribers', array($modx->resource->get('createdby')));
 }
 $thread->set('resource', $modx->resource->get('id'));
 $thread->set('properties', $scriptProperties);
-$thread->save();
+// Persist only on change: this snippet runs on every ticket page
+// view and used to UPDATE the thread row each time (#256).
+if ($thread->isNew()
+    || $thread->get('resource') != $threadSnapshot[0]
+    || json_encode($thread->get('properties')) !== json_encode($threadSnapshot[1])
+    || $thread->get('subscribers') != $threadSnapshot[2]
+) {
+    $thread->save();
+}
 
 $ratings = array();
 /** @var Ticket $ticket */

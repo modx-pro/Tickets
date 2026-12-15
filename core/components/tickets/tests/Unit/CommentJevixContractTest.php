@@ -279,6 +279,17 @@ class CommentJevixContractTest extends TestCase
         $this->assertFalse($service->Jevix('some text'));
     }
 
+    public function testBumpLatestCacheVersionIncrementsAndClearsLegacyKeys(): void
+    {
+        $service = new \Tickets($this->modx);
+
+        $this->assertSame(1, $service->bumpLatestCacheVersion());
+        $this->assertSame(2, $service->bumpLatestCacheVersion());
+        $this->assertSame(2, $this->modx->cacheManager->store['tickets/latest.version']);
+        $this->assertContains('tickets/latest.comments', $this->modx->cacheManager->deleted);
+        $this->assertContains('tickets/latest.tickets', $this->modx->cacheManager->deleted);
+    }
+
     public function testRunProcessorRejectsGetMutation(): void
     {
         $service = new \Tickets($this->modx);

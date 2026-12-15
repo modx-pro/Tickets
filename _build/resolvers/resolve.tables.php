@@ -88,17 +88,17 @@ if ($transport->xpdo) {
                 $indexes = array();
                 $sql = $modx->query("SHOW INDEXES FROM {$table_name}");
 
+                $indexRows = array();
                 while ($row = $sql->fetch(PDO::FETCH_ASSOC)) {
-                    $name = $row['Key_name'];
-                    if (!isset($indexes[$name])) {
-                        $indexes[$name] = array($row['Column_name']);
-                    } else {
-                        $indexes[$name][] = $row['Column_name'];
-                    }
+                    $indexRows[$row['Key_name']][] = $row;
                 }
-                foreach ($indexes as $name => $values) {
-                    sort($values);
-                    $indexes[$name] = implode(':', $values);
+                foreach ($indexRows as $name => $rows) {
+                    // Ordered column list (Seq_in_index), matching the
+                    // map declaration order below (#274 review).
+                    usort($rows, function ($a, $b) {
+                        return (int)$a['Seq_in_index'] - (int)$b['Seq_in_index'];
+                    });
+                    $indexes[$name] = implode(':', array_column($rows, 'Column_name'));
                 }
                 $map = $modx->getIndexMeta($table);
 
@@ -112,7 +112,6 @@ if ($transport->xpdo) {
                 }
                 // Add or alter existing
                 foreach ($map as $key => $index) {
-                    ksort($index['columns']);
                     $index = implode(':', array_keys($index['columns']));
                     if (!isset($indexes[$key])) {
                         if ($manager->addIndex($table, $key)) {

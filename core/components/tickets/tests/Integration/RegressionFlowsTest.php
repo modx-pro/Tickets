@@ -352,4 +352,64 @@ class RegressionFlowsTest extends ModxTestCase
         ));
         $this->assertStringNotContainsString('SqlPayloadCanaryText', $out);
     }
+
+    public function testGetNewCommentsFiltersAndAdvancesWatermark(): void
+    {
+        $past = date('Y-m-d H:i:s', time() - 3600);
+        $recent = date('Y-m-d H:i:s', time() - 60);
+        $makeComment = function (string $text, int $published, int $deleted) use ($recent) {
+            $comment = self::$modx->newObject('TicketComment');
+            $comment->fromArray(array(
+                'thread' => $this->threadId,
+                'parent' => 0,
+                'text' => $text,
+                'raw' => $text,
+                'name' => 'Regression Guest',
+                'email' => 'guest@example.test',
+                'ip' => '127.0.0.1',
+                'createdby' => 0,
+                'createdon' => $recent,
+                'published' => $published,
+                'deleted' => $deleted,
+            ));
+            $this->assertNotFalse($comment->save(), 'Fixture comment was not saved');
+            $this->commentIds[] = (int)$comment->get('id');
+
+            return $comment;
+        };
+        $makeComment('NewCommentsVisible', 1, 0);
+        // Distinct raw marker on the visible comment: getNewComments
+        // must not select/expose raw (#255).
+        $visible = self::$modx->getObject('TicketComment', array('raw' => 'NewCommentsVisible'));
+        $visible->set('raw', 'NewCommentsRawSecret');
+        $visible->save();
+        $makeComment('NewCommentsDeleted', 1, 1);
+        $makeComment('NewCommentsUnpublished', 0, 0);
+
+        $view = self::$modx->newObject('TicketView');
+        $view->fromArray(array(
+            'parent' => $this->ticketId,
+            'uid' => 1,
+            'guest_key' => '',
+            'timestamp' => $past,
+        ), '', true, true);
+        $this->assertNotFalse($view->save(), 'Fixture TicketView was not saved');
+
+        $this->loginAsAdmin();
+        $service = $this->makeTicketsService();
+        $result = $service->getNewComments('resource-' . $this->ticketId);
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertFalse($result['data']['has_more']);
+        $this->assertCount(1, $result['data']['comments'], 'Only the published non-deleted comment must be returned');
+        $only = reset($result['data']['comments']);
+        $this->assertIsString($only);
+        $this->assertStringContainsString('NewCommentsVisible', $only);
+        $this->assertStringNotContainsString('NewCommentsRawSecret', $only);
+
+        $second = $service->getNewComments('resource-' . $this->ticketId);
+        $this->assertTrue($second['success'], json_encode($second));
+        $this->assertCount(0, $second['data']['comments'], 'Watermark must advance past returned comments');
+
+        self::$modx->removeCollection('TicketView', array('parent' => $this->ticketId, 'uid' => 1));
+    }
 }
