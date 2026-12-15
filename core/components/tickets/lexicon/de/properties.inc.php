@@ -5,6 +5,7 @@
  * */
 
 $_lang['tickets_prop_limit'] = 'Maximale Anzahl der Ergebnisse';
+$_lang['tickets_prop_maxComments'] = 'Obergrenze für den Baum-Modus: die neuesten N Kommentare anzeigen (fehlende Vorfahren werden zur Erhaltung der Verschachtelung nachgeladen). 0 = unbegrenzt.';
 $_lang['tickets_prop_offset'] = 'Versatz vom Anfang der Ergebnisse';
 $_lang['tickets_prop_depth'] = 'Tiefe der Suche nach Ressourcen (ausgehend von der übergeordneten Ressource)';
 $_lang['tickets_prop_sortby'] = 'Das Feld, nach welchem sortiert wird. Leer: comment_time für neueste Kommentare, createdon für Tickets oder &user.';

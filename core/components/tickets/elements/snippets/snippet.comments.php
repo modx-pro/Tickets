@@ -154,10 +154,80 @@ $default = array(
     'nestedChunkPrefix' => 'tickets_',
 );
 
+// Optional bound for tree mode (#277): fetch only the newest
+// N comments (id DESC + limit), then restore ASC order so parents
+// still precede children during tree building. Flat-mode
+// limit/offset pagination is unaffected.
+$maxComments = isset($scriptProperties['maxComments']) ? (int)$scriptProperties['maxComments'] : 0;
+if ($maxComments > 0 && $threadTree) {
+    $scriptProperties['sortdir'] = 'DESC';
+    $scriptProperties['limit'] = $maxComments;
+    // The window only makes sense ordered by id, from the newest
+    // comment: user sortby/offset would break the parent-before-child
+    // invariant of the ASC restore below (#277 review).
+    $scriptProperties['sortby'] = $class . '.id';
+    $scriptProperties['offset'] = 0;
+}
+
 // Merge all properties and run!
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
 $pdoFetch->addTime('Query parameters prepared.');
 $rows = $pdoFetch->run();
+if ($maxComments > 0 && $threadTree && is_array($rows)) {
+    $rows = array_reverse($rows);
+    // Replies inside the window may have parents outside it. Fetch
+    // the missing ancestors (same joins/filters as the main query)
+    // so the tree keeps its nesting instead of promoting boundary
+    // replies to roots with a dangling parent link (#277 review).
+    $knownIds = array();
+    $missingParents = array();
+    foreach ($rows as $row) {
+        $knownIds[(int)$row['id']] = true;
+        if (!empty($row['parent'])) {
+            $missingParents[(int)$row['parent']] = true;
+        }
+    }
+    foreach (array_keys($knownIds) as $knownId) {
+        unset($missingParents[$knownId]);
+    }
+    $guard = 0;
+    while (!empty($missingParents) && $guard++ < 100) {
+        $ancestorWhere = $where;
+        $ancestorWhere['id:IN'] = array_keys($missingParents);
+        $ancestorConfig = array_merge($default, $scriptProperties, array(
+            'where' => json_encode($ancestorWhere),
+            'sortby' => $class . '.id',
+            'sortdir' => 'ASC',
+            'limit' => 0,
+            'offset' => 0,
+        ));
+        $pdoFetch->setConfig($ancestorConfig, false);
+        $ancestorRows = $pdoFetch->run();
+        if (!is_array($ancestorRows) || empty($ancestorRows)) {
+            break;
+        }
+        $nextMissing = array();
+        foreach ($ancestorRows as $ancestorRow) {
+            $ancestorId = (int)$ancestorRow['id'];
+            if (isset($knownIds[$ancestorId])) {
+                continue;
+            }
+            $knownIds[$ancestorId] = true;
+            $rows[] = $ancestorRow;
+            if (!empty($ancestorRow['parent']) && !isset($knownIds[(int)$ancestorRow['parent']])) {
+                $nextMissing[(int)$ancestorRow['parent']] = true;
+            }
+        }
+        $missingParents = $nextMissing;
+    }
+    usort($rows, function ($a, $b) {
+        return (int)$a['id'] - (int)$b['id'];
+    });
+    // Restore the main query config: the ancestor runs above replaced
+    // it on the shared pdoFetch singleton, and other snippets on the
+    // same page/request reuse that instance.
+    $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
+}
 
 // Processing rows
 $output = $commentsThread = null;

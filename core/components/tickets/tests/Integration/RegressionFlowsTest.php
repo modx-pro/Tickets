@@ -412,4 +412,132 @@ class RegressionFlowsTest extends ModxTestCase
 
         self::$modx->removeCollection('TicketView', array('parent' => $this->ticketId, 'uid' => 1));
     }
+
+    public function testTicketCommentsMaxCommentsLoadsMissingAncestors(): void
+    {
+        $makeComment = function (string $text, int $parent) {
+            $comment = self::$modx->newObject('TicketComment');
+            $comment->fromArray(array(
+                'thread' => $this->threadId,
+                'parent' => $parent,
+                'text' => $text,
+                'raw' => $text,
+                'name' => 'Regression Guest',
+                'email' => 'guest@example.test',
+                'ip' => '127.0.0.1',
+                'createdby' => 0,
+                'createdon' => date('Y-m-d H:i:s', time() - 3600 + (int)$parent),
+                'published' => 1,
+                'deleted' => 0,
+            ));
+            $this->assertNotFalse($comment->save(), 'Fixture comment was not saved');
+            $this->commentIds[] = (int)$comment->get('id');
+
+            return (int)$comment->get('id');
+        };
+        $alpha = $makeComment('MaxWinAlpha', 0);
+        $makeComment('MaxWinBeta', $alpha);
+        $gamma = $makeComment('MaxWinGamma', 0);
+        $makeComment('MaxWinDelta', $gamma);
+        $makeComment('MaxWinEpsilon', 0);
+
+        // Preconditions: fixtures are published rows bound to the
+        // thread the snippet resolves by name.
+        $this->assertSame(
+            5,
+            (int)self::$modx->getCount('TicketComment', array(
+                'thread' => $this->threadId,
+                'published' => 1,
+                'deleted' => 0,
+            )),
+            'Fixture comments not found as published rows in the thread'
+        );
+        $threadByName = self::$modx->getObject('TicketThread', array('name' => 'resource-' . $this->ticketId));
+        $this->assertNotEmpty($threadByName, 'Thread not found by resource name');
+        $this->assertSame($this->threadId, (int)$threadByName->get('id'), 'Thread name resolves to a different thread row');
+
+        // pdoFetch/Tickets are process-wide singletons in API mode:
+        // earlier tests prime them with processor-oriented configs
+        // that leak into snippet runs in this process (production
+        // requests are fresh processes). Drop both so each
+        // TicketComments run starts from a clean config.
+        $runTicketComments = function (array $props) {
+            unset(self::$modx->services['pdoFetch']);
+            unset(self::$modx->services['tickets']);
+
+            return (string)$this->runTicketsSnippet('TicketComments', $props);
+        };
+        // fastMode=0 keeps chunk rendering on the parser path that
+        // the service-level templateNode tests exercise in API mode.
+        $inline = array(
+            'fastMode' => 0,
+        );
+
+        // Flat mode ignores maxComments (pagination stays with limit/offset).
+        $flat = $runTicketComments(array_merge($inline, array(
+            'maxComments' => 2,
+            'tree' => 0,
+            'allowGuest' => 1,
+        )));
+        $this->assertStringContainsString('MaxWinAlpha', $flat, 'Flat mode must not apply the tree window: ' . $flat);
+
+        // Window = newest two (Delta, Epsilon); Delta's parent Gamma
+        // is outside the window and must be loaded as an ancestor.
+        $windowed = $runTicketComments(array_merge($inline, array(
+            'maxComments' => 2,
+            'tree' => 1,
+            'allowGuest' => 1,
+        )));
+        $this->assertStringContainsString('MaxWinDelta', $windowed, $windowed);
+        $this->assertStringContainsString('MaxWinEpsilon', $windowed, $windowed);
+        $this->assertStringContainsString('MaxWinGamma', $windowed, 'Missing ancestor must be loaded beyond the window: ' . $windowed);
+        $this->assertStringNotContainsString('MaxWinAlpha', $windowed);
+        $this->assertStringNotContainsString('MaxWinBeta', $windowed);
+        $this->assertLessThan(
+            strpos($windowed, 'MaxWinDelta'),
+            strpos($windowed, 'MaxWinGamma'),
+            'Ancestor must render before its child'
+        );
+    }
+
+    public function testQueueSendHonorsPreloadedBlockedProfile(): void
+    {
+        $this->loginAsAdmin();
+        $admin = self::$modx->getObject('modUser', 1);
+        $this->assertNotEmpty($admin, 'Installer admin user #1 not found');
+        $profile = $admin->getOne('Profile');
+        $this->assertNotEmpty($profile, 'Admin profile not found');
+        $originalBlocked = $profile->get('blocked');
+
+        $queue = self::$modx->newObject('TicketQueue');
+        $queue->fromArray(array(
+            'uid' => 1,
+            'subject' => 'Preloaded blocked probe',
+            'body' => 'probe',
+            'email' => '',
+        ));
+        try {
+            $profile->set('blocked', 1);
+            $profile->save();
+            $this->assertFalse(
+                $queue->Send($admin, $profile, true),
+                'Preloaded blocked profile must skip the letter'
+            );
+        } finally {
+            $profile->set('blocked', $originalBlocked);
+            $profile->save();
+        }
+
+        $guestQueue = self::$modx->newObject('TicketQueue');
+        $guestQueue->fromArray(array(
+            'uid' => 0,
+            'subject' => 'Guest no-email probe',
+            'body' => 'probe',
+            'email' => '',
+        ));
+        $this->assertFalse(
+            $guestQueue->Send(null, null, true),
+            'Guest letter without an email must not send'
+        );
+    }
 }
