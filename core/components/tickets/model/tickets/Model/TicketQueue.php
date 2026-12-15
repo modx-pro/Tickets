@@ -1,6 +1,8 @@
 <?php
 namespace tickets\Model;
 
+use MODX\Revolution\Mail\modMail;
+use MODX\Revolution\Mail\modPHPMailer;
 use xPDO\xPDO;
 
 /**
@@ -24,7 +26,7 @@ class TicketQueue extends \xPDO\Om\xPDOSimpleObject
     public function Send($user = null, $profile = null, $preloaded = false)
     {
         /** @var modPHPMailer $mail */
-        $mail = $this->xpdo->getService('mail', 'mail.modPHPMailer');
+        $mail = $this->xpdo->getService('mail', modPHPMailer::class);
         $mail->setHTML(true);
 
         $mail->set(modMail::MAIL_SUBJECT, $this->subject);

@@ -1,11 +1,13 @@
 <?php
 
-class TicketCommentCreateProcessor extends modObjectCreateProcessor
+namespace Tickets\Processors\Web\Comment;
+
+class Create extends \MODX\Revolution\Processors\Model\CreateProcessor
 {
     /** @var TicketComment $object */
     public $object;
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $languageTopics = array('tickets:default');
     public $permission = 'comment_save';
     public $beforeSaveEvent = 'OnBeforeCommentSave';
@@ -49,22 +51,24 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
      */
     private function ticketsConfigValue($key, $default = null)
     {
-        $Tickets = $this->modx->getService('tickets', 'Tickets\\Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-        if ($Tickets instanceof \Tickets\Tickets && array_key_exists($key, $Tickets->config)
-            && $Tickets->config[$key] !== '' && $Tickets->config[$key] !== null
-        ) {
-            return $Tickets->config[$key];
-        }
+        // Thread properties first (persisted by the snippet at render
+        // time from server-side config): the container-provided
+        // Tickets instance carries constructor defaults only, so its
+        // allowGuest=false would shadow the snippet configuration.
         $threadName = $this->getProperty('thread');
         if ($threadName) {
-            $thread = $this->modx->getObject('TicketThread', array('name' => $threadName));
-            if ($thread && method_exists($thread, 'getProperties')) {
-                $properties = $thread->getProperties();
+            $thread = $this->modx->getObject('tickets\Model\TicketThread', array('name' => $threadName));
+            if ($thread) {
+                $properties = $thread->get('properties');
                 if (is_array($properties) && array_key_exists($key, $properties)) {
                     return $properties[$key];
                 }
             }
+        }
+
+        $Tickets = $this->modx->getService('tickets');
+        if ($Tickets instanceof \Tickets\Tickets && array_key_exists($key, $Tickets->config)) {
+            return $Tickets->config[$key];
         }
 
         return $default;
@@ -86,12 +90,12 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
     public function beforeSet()
     {
         $tid = $this->getProperty('thread');
-        if (!$this->thread = $this->modx->getObject('TicketThread',
+        if (!$this->thread = $this->modx->getObject('tickets\Model\TicketThread',
             array('name' => $tid, 'deleted' => 0, 'closed' => 0))
         ) {
             return $this->modx->lexicon('ticket_err_wrong_thread');
         } elseif ($pid = $this->getProperty('parent')) {
-            if (!$parent = $this->modx->getObject('TicketComment',
+            if (!$parent = $this->modx->getObject('tickets\Model\TicketComment',
                 array('id' => $pid, 'published' => 1, 'deleted' => 0))
             ) {
                 return $this->modx->lexicon('ticket_comment_err_parent');
@@ -167,7 +171,7 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
         // Additional properties
         $properties = $this->getProperties();
         $add = array();
-        $meta = $this->modx->getFieldMeta('TicketComment');
+        $meta = $this->modx->getFieldMeta('tickets\Model\TicketComment');
         foreach ($properties as $k => $v) {
             if (!isset($meta[$k])) {
                 $add[$k] = $this->modx->stripTags($v);
@@ -210,11 +214,11 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
             $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/'
         );
         if (!($Tickets instanceof \Tickets\Tickets)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Tickets service in TicketCommentCreateProcessor.');
+            $this->modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Tickets service in TicketCommentCreateProcessor.');
             return $this->modx->lexicon('tickets_err_unknown');
         }
-        if (!$this->modx->getObject('modSnippet', array('name' => 'Jevix'))) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Jevix snippet in TicketCommentCreateProcessor.');
+        if (!$this->modx->getObject('MODX\Revolution\modSnippet', array('name' => 'Jevix'))) {
+            $this->modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Jevix snippet in TicketCommentCreateProcessor.');
             return $this->modx->lexicon('err_no_jevix');
         }
 
@@ -235,9 +239,10 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
             if ($ticket = $thread->getOne('Ticket')) {
                 /** @var TicketsSection $section */
                 if ($section = $ticket->getOne('Section')) {
-                    $ratings = $section->getProperties('ratings');
+                    $sectionProperties = $section->get('properties');
+                    $ratings = is_array($sectionProperties) ? ($sectionProperties['ratings'] ?? null) : null;
                     if (isset($ratings['min_comment_create']) && $ratings['min_comment_create'] !== '') {
-                        if ($profile = $this->modx->getObject('TicketAuthor', $this->object->get('createdby'))) {
+                        if ($profile = $this->modx->getObject('tickets\Model\TicketAuthor', $this->object->get('createdby'))) {
                             $min = (float)$ratings['min_comment_create'];
                             $rating = $profile->get('rating');
                             if ($rating < $min) {
@@ -289,11 +294,11 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
      */
     public function processFiles()
     {
-        $q = $this->modx->newQuery('TicketFile');
-        $q->where(array('class' => 'TicketComment'));
+        $q = $this->modx->newQuery('tickets\Model\TicketFile');
+        $q->where(array('class' => 'tickets\Model\TicketComment'));
         $q->andCondition(array('parent' => 0, 'createdby' => $this->modx->user->id), null, 1);
         $q->sortby('createdon', 'ASC');
-        $collection = $this->modx->getIterator('TicketFile', $q);
+        $collection = $this->modx->getIterator('tickets\Model\TicketFile', $q);
 
         $replace = array();
         $count = 0;
@@ -365,4 +370,4 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
 
 }
 
-return 'TicketCommentCreateProcessor';
+

@@ -120,11 +120,30 @@ class modX
 
     public function getCount($class, $criteria = null)
     {
+        $class = self::normalizeClass($class);
         if (array_key_exists($class, $this->stubCounts)) {
             return $this->stubCounts[$class];
         }
 
         return $class === 'TicketThread' ? 1 : 0;
+    }
+
+    /**
+     * Map MODX 3 FQCN strings used by the spike-ported code to the
+     * stub's short MODX 2 names.
+     */
+    public static function normalizeClass($class)
+    {
+        if (!is_string($class)) {
+            return $class;
+        }
+        foreach (array('tickets\\Model\\', 'MODX\\Revolution\\') as $prefix) {
+            if (strpos($class, $prefix) === 0) {
+                return substr($class, strlen($prefix));
+            }
+        }
+
+        return $class;
     }
 
     public function getFieldMeta($class)
@@ -151,11 +170,15 @@ class modX
 
     public function getObject($class, $criteria = null)
     {
+        $class = self::normalizeClass($class);
         if ($class === 'modSnippet') {
             return $this->jevixInstalled ? (object)array('name' => 'Jevix') : null;
         }
         if ($class === 'TicketThread') {
-            return (object)array('id' => 1);
+            $thread = new CommentTestObject();
+            $thread->fromArray(array('id' => 1, 'properties' => array()));
+
+            return $thread;
         }
 
         return null;
@@ -289,6 +312,21 @@ class CommentTestObject
     public $saveCalls = 0;
     public $values = array();
 
+    public function __get($key)
+    {
+        return $this->values[$key] ?? null;
+    }
+
+    public function __set($key, $value)
+    {
+        $this->values[$key] = $value;
+    }
+
+    public function __isset($key)
+    {
+        return isset($this->values[$key]);
+    }
+
     public function fromArray(array $values)
     {
         $this->values = array_merge($this->values, $values);
@@ -322,3 +360,7 @@ class_alias('modX', 'MODX\\Revolution\\modX');
 // class lives in MODX\Revolution\Processors and the unit harness
 // only needs success/isError/message behavior.
 eval('namespace MODX\\Revolution\\Processors; class ProcessorResponse { public $modx; public $response; public function __construct($modx = null, $response = array()) { $this->modx = $modx; $this->response = $response; } public function isError() { return empty($this->response[\'success\']); } public function getMessage() { return isset($this->response[\'message\']) ? $this->response[\'message\'] : \'\'; } }');
+
+// Stub MODX 3 processor bases (spike branch): the ported Tickets
+// processors extend these; behavior mirrors the MODX 2 stubs above.
+eval('namespace MODX\\Revolution\\Processors\\Model; class CreateProcessor extends \\modObjectCreateProcessor {} class UpdateProcessor extends \\modObjectUpdateProcessor {} class GetProcessor extends \\modObjectCreateProcessor { public function initialize() { return true; } public function cleanup() { return $this->success("", $this->object ? $this->object->toArray() : array()); } public function success($msg = "", $object = null) { return new \\MODX\\Revolution\\Processors\\ProcessorResponse($this->modx, array("success" => true, "message" => $msg, "object" => $object)); } }');

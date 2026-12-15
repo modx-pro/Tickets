@@ -1,6 +1,8 @@
 <?php
 namespace tickets\Model;
 
+use MODX\Revolution\Sources\modMediaSource;
+use MODX\Revolution\modPhpThumb;
 use xPDO\xPDO;
 
 /**
@@ -29,7 +31,7 @@ class TicketFile extends \xPDO\Om\xPDOSimpleObject
             $this->mediaSource = $mediaSource;
         } elseif (empty($this->mediaSource) && $source = $this->get('source')) {
             /** @var modMediaSource $mediaSource */
-            if ($mediaSource = $this->xpdo->getObject('sources.modMediaSource', array('id' => $source))) {
+            if ($mediaSource = $this->xpdo->getObject(modMediaSource::class, array('id' => $source))) {
                 /** @noinspection PhpUndefinedFieldInspection */
                 $mediaSource->set('ctx', $this->xpdo->context->key);
                 $mediaSource->initialize();
@@ -130,10 +132,6 @@ class TicketFile extends \xPDO\Om\xPDOSimpleObject
      */
     public function makeThumbnail(array $info, $options = array())
     {
-        if (!class_exists('modPhpThumb')) {
-            /** @noinspection PhpIncludeInspection */
-            require MODX_CORE_PATH . 'model/phpthumb/modphpthumb.class.php';
-        }
         /** @noinspection PhpParamsInspection */
         $phpThumb = new modPhpThumb($this->xpdo);
         $phpThumb->initialize();

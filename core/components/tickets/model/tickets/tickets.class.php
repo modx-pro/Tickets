@@ -3,6 +3,7 @@
 namespace Tickets;
 
 use MODX\Revolution\modX;
+use ModxPro\PdoTools\Fetch;
 use PDO;
 use tickets\Model\Ticket;
 use tickets\Model\TicketsSection;
@@ -90,6 +91,9 @@ class Tickets
             'enableCaptcha' => false,
 
             'requiredFields' => '',
+            'validate' => '',
+            'allowedFields' => '',
+            'bypassFields' => '',
         ), $config);
 
         $this->modx->addPackage('tickets\\Model', $this->config['modelPath'], null);
@@ -223,7 +227,7 @@ class Tickets
         // State-changing web processors require POST whenever this is
         // an actual HTTP request (CSRF via GET, #241). Internal/CLI
         // calls without REQUEST_METHOD are unaffected.
-        $readOnlyWebActions = array('web/comment/get', 'web/thread/get', 'web/section/getlist', 'web/ticket/getlist');
+        $readOnlyWebActions = array('Tickets\\Processors\\Web\\Comment\\Get', 'web/thread/get', 'web/section/getlist', 'web/ticket/getlist');
         if (strpos($action, 'web/') === 0 && !in_array($action, $readOnlyWebActions, true)
             && isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST'
         ) {
@@ -375,7 +379,7 @@ class Tickets
                 $sectionId = (int)$existingTicket->get('parent');
             }
             if ($sectionId && $section = $this->modx->getObject('tickets\Model\TicketsSection', $sectionId)) {
-                $sectionProperties = $section->getProperties();
+                $sectionProperties = $section->get('properties');
                 $disableJevix = !empty($sectionProperties['disable_jevix']);
             }
         }
@@ -690,9 +694,9 @@ class Tickets
         unset($data['rating'], $data['rating_plus'], $data['rating_minus']);
 
         if (!empty($data['id'])) {
-            $response = $this->runProcessor('web/comment/update', $data);
+            $response = $this->runProcessor('Tickets\\Processors\\Web\\Comment\\Update', $data);
         } else {
-            $response = $this->runProcessor('web/comment/create', $data);
+            $response = $this->runProcessor('Tickets\\Processors\\Web\\Comment\\Create', $data);
         }
         /** @var modProcessorResponse $response */
         if ($response->isError()) {
@@ -818,7 +822,7 @@ class Tickets
      */
     public function getComment($id)
     {
-        $response = $this->runProcessor('web/comment/get', array('id' => $id));
+        $response = $this->runProcessor('Tickets\\Processors\\Web\\Comment\\Get', array('id' => $id));
         if ($response->isError()) {
             return $this->error($response->getMessage());
         }
@@ -1372,7 +1376,7 @@ class Tickets
         $owner_uid = $reply_uid = $reply_email = null;
         $subscribers = array();
         $q = $this->modx->newQuery('tickets\Model\TicketThread');
-        $q->leftJoin('MODX\Revolution\modResource', 'MODX\Revolution\modResource', 'TicketThread.resource = modResource.id');
+        $q->leftJoin('MODX\Revolution\modResource', 'modResource', 'TicketThread.resource = modResource.id');
         $q->select('modResource.createdby as uid, modResource.id as resource, modResource.pagetitle, TicketThread.subscribers');
         $q->where(array('TicketThread.id' => $comment['thread']));
         if ($q->prepare() && $q->stmt->execute()) {
@@ -1405,7 +1409,10 @@ class Tickets
             }
         }
 
-        $published = !empty($comment['published']) && !array_key_exists('was_published', $comment['properties']);
+        $commentProperties = isset($comment['properties']) && is_array($comment['properties'])
+            ? $comment['properties']
+            : array();
+        $published = !empty($comment['published']) && !array_key_exists('was_published', $commentProperties);
         $comment['manager_url'] = trim($this->modx->getOption('site_url'),
                 '/') . MODX_MANAGER_URL . '?a=home&namespace=tickets';
 
@@ -1614,12 +1621,12 @@ class Tickets
      */
     public function loadPdoTools()
     {
-        if (!is_object($this->pdoTools) || !($this->pdoTools instanceof pdoTools)) {
+        if (!is_object($this->pdoTools) || !($this->pdoTools instanceof Fetch)) {
             $this->pdoTools = $this->modx->getService('pdoFetch');
             $this->pdoTools->setConfig($this->config);
         }
 
-        return !empty($this->pdoTools) && $this->pdoTools instanceof pdoTools;
+        return !empty($this->pdoTools) && $this->pdoTools instanceof Fetch;
     }
 
 

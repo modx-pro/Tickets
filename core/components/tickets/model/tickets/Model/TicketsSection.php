@@ -1,6 +1,7 @@
 <?php
 namespace tickets\Model;
 
+use PDO;
 use xPDO\xPDO;
 
 /**
@@ -248,7 +249,7 @@ class TicketsSection extends \MODX\Revolution\modResource
         $rating = array('rating' => 0, 'rating_plus' => 0, 'rating_minus' => 0);
 
         $q = $this->xpdo->newQuery('tickets\Model\TicketVote');
-        $q->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketVote.id');
+        $q->innerJoin('tickets\Model\Ticket', 'Ticket', 'Ticket.id = TicketVote.id');
         $q->innerJoin('tickets\Model\TicketsSection', 'Section', 'Section.id = Ticket.parent');
         $q->where(array(
             'class' => 'tickets\Model\Ticket',
@@ -324,8 +325,8 @@ class TicketsSection extends \MODX\Revolution\modResource
     public function getCommentsCount()
     {
         $q = $this->xpdo->newQuery('tickets\Model\Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
-        $q->leftJoin('tickets\Model\TicketThread', 'tickets\Model\TicketThread', "`TicketThread`.`resource` = `Ticket`.`id`");
-        $q->leftJoin('tickets\Model\TicketComment', 'tickets\Model\TicketComment',
+        $q->leftJoin('tickets\Model\TicketThread', 'TicketThread', "`TicketThread`.`resource` = `Ticket`.`id`");
+        $q->leftJoin('tickets\Model\TicketComment', 'TicketComment',
             "`TicketThread`.`id` = `TicketComment`.`thread` AND `TicketComment`.`published` = 1 AND `TicketComment`.`deleted` = 0");
         $q->select('COUNT(`TicketComment`.`id`) as `comments`');
 

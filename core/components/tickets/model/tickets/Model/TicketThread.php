@@ -1,6 +1,7 @@
 <?php
 namespace tickets\Model;
 
+use PDO;
 use xPDO\xPDO;
 
 /**

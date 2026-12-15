@@ -131,7 +131,7 @@ class CommentJevixContractTest extends TestCase
         $processor->object = new \CommentTestObject();
         $processor->properties = $this->processorProperties;
 
-        if ($class === 'TicketCommentUpdateProcessor') {
+        if ($class === 'Tickets\\Processors\\Web\\Comment\\Update') {
             $processor->object->values = array(
                 'id' => 1,
                 'createdby' => 0,
@@ -149,7 +149,7 @@ class CommentJevixContractTest extends TestCase
 
     public function testCreateProcessorSanitizesOnceAndIgnoresClientRaw(): void
     {
-        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Create');
 
         $this->assertTrue($processor->process());
         $this->assertSame(1, $processor->object->saveCalls);
@@ -160,7 +160,7 @@ class CommentJevixContractTest extends TestCase
 
     public function testUpdateProcessorSanitizesOnceAndIgnoresClientRaw(): void
     {
-        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Update');
 
         $this->assertTrue($processor->process());
         $this->assertSame(1, $processor->object->saveCalls);
@@ -176,7 +176,7 @@ class CommentJevixContractTest extends TestCase
     {
         $this->modx->jevixInstalled = false;
         $processor = $this->makeProcessor($class);
-        if ($class === 'TicketCommentUpdateProcessor') {
+        if ($class === 'Tickets\\Processors\\Web\\Comment\\Update') {
             $processor->object->values['raw'] = 'previous raw';
             $processor->object->values['text'] = 'previous text';
             $processor->object->savedValues = $processor->object->values;
@@ -198,7 +198,7 @@ class CommentJevixContractTest extends TestCase
             'text' => $this->raw,
         ));
 
-        $this->assertSame('web/comment/update', $this->tickets->capturedAction);
+        $this->assertSame('Tickets\\Processors\\Web\\Comment\\Update', $this->tickets->capturedAction);
         $this->assertSame($this->raw, $this->tickets->capturedData['text']);
         $this->assertArrayNotHasKey('raw', $this->tickets->capturedData);
         $this->assertSame(0, $this->tickets->jevixCalls, 'saveComment must not sanitize before the processor');
@@ -212,7 +212,7 @@ class CommentJevixContractTest extends TestCase
         $this->processorProperties['allowGuest'] = 1;
         $this->processorProperties['published'] = 1;
 
-        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Create');
 
         $this->assertFalse($processor->process());
         $this->assertSame(0, $processor->object->saveCalls);
@@ -235,7 +235,7 @@ class CommentJevixContractTest extends TestCase
         $this->modx->service = $this->tickets;
         $this->processorProperties['published'] = 1;
 
-        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Create');
 
         $this->assertTrue($processor->process());
         $this->assertFalse($processor->object->savedValues['published']);
@@ -246,7 +246,7 @@ class CommentJevixContractTest extends TestCase
         $this->processorProperties['requiredFields'] = '';
         $this->processorProperties['email'] = 'not-an-email';
 
-        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Create');
         $processor->process();
 
         $this->assertArrayHasKey('email', $processor->fieldErrors);
@@ -254,7 +254,7 @@ class CommentJevixContractTest extends TestCase
 
     public function testGuestEditRejectedAfterEditWindowExpires(): void
     {
-        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Update');
         $processor->object->values['createdon'] = date('Y-m-d H:i:s', time() - 7200);
 
         $this->assertSame('ticket_comment_err_no_time', $processor->process());
@@ -265,7 +265,7 @@ class CommentJevixContractTest extends TestCase
     {
         $this->modx->stubCounts = array('TicketComment' => 1);
 
-        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Update');
 
         $this->assertSame('ticket_comment_err_has_replies', $processor->process());
         $this->assertSame(0, $processor->object->saveCalls);
@@ -300,8 +300,8 @@ class CommentJevixContractTest extends TestCase
             $this->assertInstanceOf('MODX\\Revolution\\Processors\\ProcessorResponse', $response);
             $this->assertTrue($response->isError());
 
-            $readOnly = $service->runProcessor('web/comment/get', array('id' => 1));
-            $this->assertSame(array('action' => 'web/comment/get'), $readOnly);
+            $readOnly = $service->runProcessor('Tickets\\Processors\\Web\\Comment\\Get', array('id' => 1));
+            $this->assertSame(array('action' => 'Tickets\\Processors\\Web\\Comment\\Get'), $readOnly);
         } finally {
             if ($previousMethod === null) {
                 unset($_SERVER['REQUEST_METHOD']);
@@ -330,7 +330,7 @@ class CommentJevixContractTest extends TestCase
 
     public function testGuestEditRequiresSessionOwnership(): void
     {
-        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+        $processor = $this->makeProcessor('Tickets\\Processors\\Web\\Comment\\Update');
         unset($_SESSION['TicketComments']);
 
         $this->assertSame('ticket_comment_err_wrong_user', $processor->process());
@@ -343,8 +343,8 @@ class CommentJevixContractTest extends TestCase
     public static function processorProvider(): array
     {
         return array(
-            'create' => array('TicketCommentCreateProcessor'),
-            'update' => array('TicketCommentUpdateProcessor'),
+            'create' => array('Tickets\\Processors\\Web\\Comment\\Create'),
+            'update' => array('Tickets\\Processors\\Web\\Comment\\Update'),
         );
     }
 }

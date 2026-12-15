@@ -147,3 +147,81 @@ cron/action bootstraps.
 - Not yet ported (increment 4): processors (`runProcessor('web/…')`
   names in the service), snippets to pdoTools3, MODX 2 `getService`
   multi-arg calls (ms2Gallery/FormIt), Fenom chunk pass.
+
+## Increment 4 (TicketComments gate) — green (PR #287)
+
+- Web comment processors ported (`Tickets\Processors\Web\Comment\{Create,Update,Get}`
+  on MODX 3 Model processor bases); service `runProcessor` calls for
+  create/update/get now use processor FQCNs.
+- `TicketComments` snippet ported (direct `Tickets` construction,
+  `tickets\Model\*` class strings, pdoTools3 `pdoFetch` service, Fenom
+  `fastMode=false`).
+- `action.php` bootstraps MODX 3 (`index.php` API mode) and constructs
+  the service directly.
+- Namespace bootstrap registers both the `Tickets\Tickets` service
+  factory (`tickets` in `$modx->services`) and a `Tickets\Processors\`
+  autoloader mapping to `processors/<lowercase path>.class.php`.
+- CI installs Jevix (`fix/modx3-support` branch) and runs
+  `_build/ci-smoke-modx3-comments.php`: page render with a seeded
+  comment over `php -S`, then a guest `comment/save` POST through
+  `action.php` with DB persistence check. `MODX 3 spike` and `Tests`
+  jobs are green (`SMOKE3_OK`).
+
+### API drift found while porting the gate
+
+- **Autoload order**: MODX 3's xPDO `loadClass()` consults Composer's
+  classmap; a failed lookup is recorded in `ClassLoader::$missingClasses`
+  for the whole request, so `addPackage('tickets\Model')` must run
+  before the first `getObject()`/`getOne()`. `action.php` registers the
+  package early from `tickets.core_path`; later PSR-4 registration
+  cannot repair a poisoned lookup.
+- **Query aliases**: `leftJoin`/`innerJoin` class arguments are FQCNs,
+  but the alias argument must be the short relation alias
+  (`TicketComment`, not `tickets\Model\TicketComment`) because
+  conditions reference the short alias. `getOne()` likewise takes the
+  relation alias (`getOne('Ticket')`), not a class name.
+- **Unqualified names in namespaced classes**: generated stubs import
+  `xPDO\xPDO` only; merged entity code needing PDO constants must import
+  `PDO` (`use PDO;`). Legacy service lookups (`getService('Tickets')`,
+  `getService('mail.modPHPMailer')`, `modContentType`) are replaced with
+  the `tickets` service, MODX 3 FQCNs and `MODX\Revolution\*` classes.
+- **ModelProcessor bases** read `validate`, `allowedFields`,
+  `bypassFields` from `$config`; the service now defines defaults for
+  all three. Null `properties` in `sendCommentMails()` are guarded
+  before `array_key_exists()`.
+- **`xPDOObject::getProperties()` is gone**: use `get('properties')`
+  (returns the decoded array for `json` fields) instead of the removed
+  method. `Tickets::$config` / processors share thread properties first
+  for guest config resolution; processors currently obtain the
+  `tickets` container service (empty config) via legacy `getService`
+  and fall back to thread properties. Wiring request-scoped config into
+  the container service is a follow-up for the service increment.
+- **pdoTools3**: `pdoFetch` service class is `ModxPro\PdoTools\Fetch`
+  (not global `pdoTools`/`pdoFetch`), so the service type check uses
+  that FQCN. `fastMode=false` is required because Fenom does not
+  process the `[[+placeholder]]` syntax in the snippet's intermediate
+  templates.
+
+### Study of `modxcms/revolution` `3.x` branch (2026-12-15)
+
+- HEAD sampled: `d0f6874` (2026-12-08), `version.inc.php` = 3.3.0-dev.
+  Compared with the CI target 3.2.4 release: requirements are PHP >= 8.1,
+  `xpdo/xpdo ^3.2`, `league/flysystem ^3.0`, PHPMailer ^7.4, PSR-3
+  logging (`setLogger`, `xPDOLogger`); session handling reworked
+  (`startSession`, `anonymous_sessions`), legacy manager nav-parent
+  settings removed; 3.2.4..3.x also includes modMediaSource
+  `directoryExists` checks, TV output-modifier binding fixes and
+  modOutputFilter fixes.
+- Core conventions confirmed: `MODX\Revolution\*` PSR-4 classes;
+  `modX::runProcessor()` resolves FQCNs, then
+  `MODX\Revolution\Processors\{Action}`, then a custom processor
+  file; classic manager controllers still extend `modManagerController`;
+  mail service pattern is
+  `$xpdo->getService('mail', modPHPMailer::class)` with
+  `MODX\Revolution\Mail\modMail`/`modPHPMailer`; media sources live in
+  `MODX\Revolution\Sources\modMediaSource`.
+- Compatibility risk between 3.2.4 (CI) and 3.x for the current gate is
+  low. Remaining port must use FQCN mail/media services (PHPMailer 7.4
+  API) and the `runProcessor` FQCN route for the 49 remaining processors;
+  minimum supported MODX 3.x version is still a maintainer decision in
+  #262.

@@ -102,9 +102,22 @@ jobs:
         run: |
           sed -i "s/const PKG_AUTO_INSTALL = false;/const PKG_AUTO_INSTALL = true;/" pdotools3-src/_build/build.config.php
           php -r '$_SERVER["MODX_BASE_PATH"] = getenv("GITHUB_WORKSPACE") . "/modx/"; require getenv("GITHUB_WORKSPACE") . "/pdotools3-src/_build/build.transport.php";'
+      - name: Checkout Jevix dependency (MODX 3 branch)
+        uses: actions/checkout@v5
+        with:
+          repository: modx-pro/modx-jevix
+          ref: fix/modx3-support
+          path: jevix-src
+      - name: Build and install Jevix (auto-install)
+        run: |
+          php -r '$_SERVER["MODX_BASE_PATH"] = getenv("GITHUB_WORKSPACE") . "/modx/"; require getenv("GITHUB_WORKSPACE") . "/jevix-src/_build/build.transport.php";'
       - name: Build and install transport
         run: php _build/ci-install-package.php
       - name: Verify install artifacts
         env:
           MODX_TEST_BASE: ${{ github.workspace }}/modx/
         run: php _build/ci-verify-modx3-install.php
+      - name: Comments HTTP smoke (MODX 3)
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: php _build/ci-smoke-modx3-comments.php
