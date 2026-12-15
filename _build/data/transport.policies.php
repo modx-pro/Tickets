@@ -67,7 +67,7 @@ foreach ($tmp as $k => $v) {
     }
 
     /** @var modAccessPolicy $policy */
-    $policy = $modx->newObject('modAccessPolicy');
+    $policy = $modx->newObject('MODX\Revolution\modAccessPolicy');
     $policy->fromArray(array_merge(array(
             'name' => $k,
             'lexicon' => PKG_NAME_LOWER . ':permissions',

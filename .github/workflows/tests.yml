@@ -52,6 +52,8 @@ jobs:
 
   integration:
     name: Integration
+    # Skipped on the MODX 3 spike line (modx3.yml covers build+install there).
+    if: github.base_ref != 'modx3' && github.ref_name != 'modx3'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -210,6 +212,7 @@ jobs:
 
   package:
     name: Build release package
+    if: github.base_ref != 'modx3' && github.ref_name != 'modx3'
     runs-on: ubuntu-latest
     services:
       mysql:

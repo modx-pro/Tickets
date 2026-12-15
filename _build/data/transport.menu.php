@@ -13,7 +13,7 @@ $tmp = array(
 /** @var modx $modx */
 foreach ($tmp as $k => $v) {
     /** @var modMenu $menu */
-    $menu = $modx->newObject('modMenu');
+    $menu = $modx->newObject('MODX\Revolution\modMenu');
     $menu->fromArray(array_merge(array(
         'text' => $k,
         'parent' => 'components',

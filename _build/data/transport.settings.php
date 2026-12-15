@@ -231,7 +231,7 @@ $tmp = array(
 /** @var modx $modx */
 foreach ($tmp as $k => $v) {
     /** @var modSystemSetting $setting */
-    $setting = $modx->newObject('modSystemSetting');
+    $setting = $modx->newObject('MODX\Revolution\modSystemSetting');
     $setting->fromArray(array_merge(
         array(
             'key' => PKG_NAME_LOWER . '.' . $k,

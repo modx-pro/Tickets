@@ -7,10 +7,10 @@ if (!function_exists('installPackage')) {
         global $modx;
 
         /** @var modTransportProvider $provider */
-        if (!$provider = $modx->getObject('transport.modTransportProvider',
+        if (!$provider = $modx->getObject('MODX\Revolution\Transport\modTransportProvider',
             array('service_url:LIKE' => '%simpledream.ru%', 'OR:service_url:LIKE' => '%modstore.pro%'))
         ) {
-            $provider = $modx->getObject('transport.modTransportProvider', 1);
+            $provider = $modx->getObject('MODX\Revolution\Transport\modTransportProvider', 1);
         }
         if (!$provider) {
             return array(
@@ -64,7 +64,7 @@ if (!function_exists('installPackage')) {
 
                     /* add in the package as an object so it can be upgraded */
                     /** @var modTransportPackage $package */
-                    $package = $modx->newObject('transport.modTransportPackage');
+                    $package = $modx->newObject('MODX\Revolution\Transport\modTransportPackage');
                     $package->set('signature', $foundPackage->signature);
                     $package->fromArray(array(
                         'created' => date('Y-m-d h:i:s'),
@@ -165,7 +165,7 @@ if ($transport->xpdo) {
             );
 
             foreach ($packages as $package_name => $version) {
-                $installed = $modx->getIterator('transport.modTransportPackage',
+                $installed = $modx->getIterator('MODX\Revolution\Transport\modTransportPackage',
                     array('package_name' => $package_name));
                 /** @var modTransportPackage $package */
                 foreach ($installed as $package) {
@@ -185,10 +185,10 @@ if ($transport->xpdo) {
             }
 
             /** @var modSnippet $snippet */
-            if ($snippet = $modx->getObject('modSnippet', array('name' => 'Jevix'))) {
-                if (!$prop_ticket = $modx->getObject('modPropertySet', array('name' => 'Ticket'))) {
-                    $prop_ticket = $modx->newObject('modPropertySet', array(
-                        'name' => 'Ticket',
+            if ($snippet = $modx->getObject('MODX\Revolution\modSnippet', array('name' => 'Jevix'))) {
+                if (!$prop_ticket = $modx->getObject('MODX\Revolution\modPropertySet', array('name' => 'Tickets\Model\Ticket'))) {
+                    $prop_ticket = $modx->newObject('MODX\Revolution\modPropertySet', array(
+                        'name' => 'Tickets\Model\Ticket',
                         'description' => 'Filter rules for Tickets',
                         'properties' => array(
                             'cfgAllowTagParams' => array(
@@ -248,16 +248,16 @@ if ($transport->xpdo) {
                         ),
                     ));
                     if ($prop_ticket->save() && $snippet->addPropertySet($prop_ticket)) {
-                        $modx->log(xPDO::LOG_LEVEL_INFO,
+                        $modx->log(\MODX\Revolution\modX::LOG_LEVEL_INFO,
                             '[Tickets] Property set "Ticket" for snippet <b>Jevix</b> was created');
                     } else {
-                        $modx->log(xPDO::LOG_LEVEL_ERROR,
+                        $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,
                             '[Tickets] Could not create property set "Ticket" for <b>Jevix</b>');
                     }
                 }
 
-                if (!$prop_comment = $modx->getObject('modPropertySet', array('name' => 'Comment'))) {
-                    $prop_comment = $modx->newObject('modPropertySet', array(
+                if (!$prop_comment = $modx->getObject('MODX\Revolution\modPropertySet', array('name' => 'Comment'))) {
+                    $prop_comment = $modx->newObject('MODX\Revolution\modPropertySet', array(
                         'name' => 'Comment',
                         'description' => 'Filter rules for Tickets comments',
                         'properties' => array(
@@ -318,10 +318,10 @@ if ($transport->xpdo) {
                         ),
                     ));
                     if ($prop_comment->save() && $snippet->addPropertySet($prop_comment)) {
-                        $modx->log(xPDO::LOG_LEVEL_INFO,
+                        $modx->log(\MODX\Revolution\modX::LOG_LEVEL_INFO,
                             '[Tickets] Property set "Comment" for snippet <b>Jevix</b> was created');
                     } else {
-                        $modx->log(xPDO::LOG_LEVEL_ERROR,
+                        $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,
                             '[Tickets] Could not create property set "Comment" for <b>Jevix</b>');
                     }
                 };

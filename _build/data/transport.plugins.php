@@ -23,7 +23,7 @@ $tmp = array(
 /** @var array $sources */
 foreach ($tmp as $k => $v) {
     /** @var modplugin $plugin */
-    $plugin = $modx->newObject('modPlugin');
+    $plugin = $modx->newObject('MODX\Revolution\modPlugin');
     $plugin->fromArray(array(
         'name' => $k,
         'description' => @$v['description'],
@@ -37,7 +37,7 @@ foreach ($tmp as $k => $v) {
     if (!empty($v['events']) && is_array($v['events'])) {
         foreach ($v['events'] as $k2 => $v2) {
             /** @var $event modPluginEvent */
-            $event = $modx->newObject('modPluginEvent');
+            $event = $modx->newObject('MODX\Revolution\modPluginEvent');
             $event->fromArray(array(
                 'event' => $v2,
                 'priority' => 0,
