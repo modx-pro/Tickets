@@ -90,6 +90,18 @@ jobs:
           php setup/index.php --installmode=new --config="${MODX_ROOT}/setup/config.xml"
           test -f core/config/config.inc.php
           test -f config.core.php
+      - name: Checkout pdoTools3 dependency
+        uses: actions/checkout@v5
+        with:
+          repository: modx-pro/pdoTools3
+          path: pdotools3-src
+      - name: Install pdoTools3 deps
+        working-directory: pdotools3-src/core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
+      - name: Build and install pdoTools3 (auto-install)
+        run: |
+          sed -i "s/const PKG_AUTO_INSTALL = false;/const PKG_AUTO_INSTALL = true;/" pdotools3-src/_build/build.config.php
+          php -r '$_SERVER["MODX_BASE_PATH"] = getenv("GITHUB_WORKSPACE") . "/modx/"; require getenv("GITHUB_WORKSPACE") . "/pdotools3-src/_build/build.transport.php";'
       - name: Build and install transport
         run: php _build/ci-install-package.php
       - name: Verify install artifacts

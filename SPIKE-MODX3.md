@@ -131,3 +131,19 @@ cron/action bootstraps.
   ported (v3 metadata format differs); revisit with the service port.
 - CI verify adds a CRUD smoke (TicketThread + TicketQueue roundtrip)
   on the merged classes.
+
+## Increment 3 (Tickets service) — status
+
+- `Tickets` service ported to namespace `Tickets` (file stays at
+  `model/tickets/tickets.class.php`): entity imports
+  `tickets\Model\*`, core classes via `MODX\Revolution\…` literals,
+  `addPackage('tickets\Model', …)`.
+- Namespace bootstrap (`core/components/tickets/bootstrap.php`, loaded
+  by MODX 3 `_initNamespaces`): requires the service class and
+  registers a `tickets` service factory on `$modx->services`.
+- CI installs pdoTools3 from source before Tickets (auto-install);
+  verify instantiates the service, initializes `web`, and renders a
+  comment node via `templateNode` + pdoTools3 `getChunk`.
+- Not yet ported (increment 4): processors (`runProcessor('web/…')`
+  names in the service), snippets to pdoTools3, MODX 2 `getService`
+  multi-arg calls (ms2Gallery/FormIt), Fenom chunk pass.

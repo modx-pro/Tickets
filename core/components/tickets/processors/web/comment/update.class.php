@@ -42,9 +42,9 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
      */
     private function ticketsConfigValue($key, $default = null)
     {
-        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+        $Tickets = $this->modx->getService('tickets', 'Tickets\\Tickets', $this->modx->getOption('tickets.core_path', null,
             $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-        if ($Tickets instanceof Tickets && array_key_exists($key, $Tickets->config)
+        if ($Tickets instanceof \Tickets\Tickets && array_key_exists($key, $Tickets->config)
             && $Tickets->config[$key] !== '' && $Tickets->config[$key] !== null
         ) {
             return $Tickets->config[$key];
@@ -183,7 +183,7 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
         $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
             $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/'
         );
-        if (!($Tickets instanceof Tickets)) {
+        if (!($Tickets instanceof \Tickets\Tickets)) {
             $this->modx->log(modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Tickets service in TicketCommentUpdateProcessor.');
             return $this->modx->lexicon('tickets_err_unknown');
         }
