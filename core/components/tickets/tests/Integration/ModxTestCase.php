@@ -30,6 +30,11 @@ abstract class ModxTestCase extends TestCase
 
         $modx = new modX();
         $modx->initialize('web');
+        // API-mode initialize does not always populate $modx->request,
+        // but processors call $modx->request->getClientIp() etc.
+        $modx->getRequest();
+        // Tickets::runProcessor() calls $modx->error->reset().
+        $modx->getService('error', 'error.modError');
         $siteStart = (int)$modx->getOption('site_start', null, 1);
         $resource = $modx->getObject('modResource', $siteStart);
         if ($resource) {
