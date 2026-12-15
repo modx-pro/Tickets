@@ -1,6 +1,12 @@
 comment:
   require_changes: true
 
+# Test files are outside the coverage source roots; ignoring them
+# keeps test-only PRs from counting as uncovered patch lines.
+ignore:
+  - "core/components/tickets/tests/**"
+  - "core/components/tickets/coverage/**"
+
 coverage:
   status:
     project:
@@ -8,4 +14,9 @@ coverage:
         informational: true
     patch:
       default:
-        informational: true
+        # PR patch coverage gate (#261): at least half of changed
+        # lines must be covered. Takes effect once CODECOV_TOKEN is
+        # set on the repository and uploads start flowing; the
+        # project total stays informational until the baseline grows.
+        target: 50%
+        threshold: 5%

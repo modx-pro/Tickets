@@ -172,6 +172,9 @@ jobs:
       - name: HTTP smoke (action.php CSRF end-to-end)
         env:
           MODX_TEST_BASE: ${{ github.workspace }}/modx/
+          # Fixture admin from the setup.xml above (not a real secret):
+          # enables the authorized-user probes in http-smoke.php (#261).
+          TICKETS_HTTP_SMOKE_ADMIN_PASSWORD: AdminAdmin1
         run: php core/components/tickets/tests/Integration/http-smoke.php
 
   coverage:
