@@ -33,6 +33,9 @@ class RegressionFlowsTest extends ModxTestCase
     /** @var int */
     private $ticketId = 0;
 
+    /** @var int */
+    private $threadId = 0;
+
     /** @var array<int, object> */
     private $created = array();
 
@@ -58,40 +61,41 @@ class RegressionFlowsTest extends ModxTestCase
 
         $template = (int)self::$modx->resource->get('template');
         $suffix = ++self::$fixtureSeq;
-        $sectionResponse = self::$modx->runProcessor('resource/create', array(
+        // Direct object creation: resource/create processors depend
+        // on the acting user's permissions/session state, which this
+        // suite deliberately varies between tests.
+        $section = self::$modx->newObject('TicketsSection');
+        $section->fromArray(array(
             'pagetitle' => '__test_regression_section_' . $suffix,
             'published' => 1,
+            'publishedon' => date('Y-m-d H:i:s'),
             'template' => $template,
             'parent' => 0,
             'context_key' => 'web',
-            'class_key' => 'TicketsSection',
+            'deleted' => 0,
+            'hidemenu' => 0,
         ));
-        $this->assertFalse($sectionResponse->isError(), 'Section fixture: ' . $sectionResponse->getMessage());
-        $this->sectionId = (int)$sectionResponse->response['object']['id'];
-        $section = self::$modx->getObject('TicketsSection', $this->sectionId);
+        $this->assertNotFalse($section->save(), 'Smoke TicketsSection was not saved');
+        $this->sectionId = (int)$section->get('id');
         $this->created[] = $section;
 
-        $ticketResponse = self::$modx->runProcessor('resource/create', array(
+        $ticket = self::$modx->newObject('Ticket');
+        $ticket->fromArray(array(
             'pagetitle' => '__test_regression_ticket_' . $suffix,
             'alias' => '__test-regression-ticket-' . $suffix,
             'published' => 1,
+            'publishedon' => date('Y-m-d H:i:s'),
             'template' => $template,
             'parent' => $this->sectionId,
             'context_key' => 'web',
-            'class_key' => 'Ticket',
+            'deleted' => 0,
+            'hidemenu' => 0,
             'introtext' => 'Regression intro',
             'content' => 'Regression content',
         ));
-        $this->assertFalse($ticketResponse->isError(), 'Ticket fixture: ' . $ticketResponse->getMessage());
-        $this->ticketId = (int)$ticketResponse->response['object']['id'];
-        $ticket = self::$modx->getObject('Ticket', $this->ticketId);
+        $this->assertNotFalse($ticket->save(), 'Smoke Ticket was not saved');
+        $this->ticketId = (int)$ticket->get('id');
         $this->created[] = $ticket;
-
-        foreach (array($section, $ticket) as $fixture) {
-            $fixture->set('published', 1);
-            $fixture->set('publishedon', date('Y-m-d H:i:s'));
-            $fixture->save();
-        }
         foreach (array(
             array($this->sectionId, 'TicketsSection'),
             array($this->ticketId, 'Ticket'),
@@ -112,6 +116,7 @@ class RegressionFlowsTest extends ModxTestCase
             'properties' => array(),
         ));
         $this->assertNotFalse($thread->save(), 'Smoke TicketThread was not saved');
+        $this->threadId = (int)$thread->get('id');
         $this->created[] = $thread;
     }
 
@@ -187,7 +192,12 @@ class RegressionFlowsTest extends ModxTestCase
             'email' => 'guest@example.test',
         ));
         $this->assertTrue($result['success'], 'Guest comment save failed: ' . json_encode($result));
-        $commentId = (int)$result['data']['id'];
+        // saveComment() success payload carries no comment id (only
+        // captcha/rendered HTML); the processor stores the original
+        // text in `raw`, which is unique per test.
+        $comment = self::$modx->getObject('TicketComment', array('raw' => $text, 'thread' => $this->threadId));
+        $this->assertNotEmpty($comment, 'Created comment not found by raw text');
+        $commentId = (int)$comment->get('id');
         $this->commentIds[] = $commentId;
 
         return $commentId;
