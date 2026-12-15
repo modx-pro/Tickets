@@ -58,11 +58,11 @@ jobs:
       matrix:
         php: ["8.0", "8.1", "8.2"]
     services:
-      # MariaDB is the typical MODX 2 target stack; its default
-      # sql_mode has no ONLY_FULL_GROUP_BY (MySQL 8 default breaks
-      # the snippets' GROUP BY queries — tracked separately).
+      # MySQL 8 on purpose: its default sql_mode includes
+      # ONLY_FULL_GROUP_BY, which the snippet queries must satisfy
+      # (#263). MariaDB remains a supported target stack.
       mysql:
-        image: mariadb:10.11
+        image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: modx

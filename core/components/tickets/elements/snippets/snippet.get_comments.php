@@ -23,7 +23,9 @@ if (!empty($parents) || !empty($resources) || !empty($threads)) {
                 'on' => '`Ticket`.`id` = `Thread`.`resource`',
             ),
         ),
-        'groupby' => '`Ticket`.`id`',
+        // All threads per ticket, not an arbitrary one (also
+        // satisfies MySQL 8 ONLY_FULL_GROUP_BY, #263).
+        'groupby' => '`Ticket`.`id`, `Thread`.`id`',
         'select' => array('Thread' => '`Thread`.`id`'),
         'showUnpublished' => !empty($showUnpublished),
         'showDeleted' => !empty($showDeleted),
@@ -164,7 +166,9 @@ $select = array(
 );
 if ($Tickets->authenticated) {
     $select['Vote'] = '`Vote`.`value` as `vote`';
-    $select['Star'] = 'COUNT(`Star`.`id`) as `star`';
+    // Star join is unique per (comment, user): MAX replaces COUNT
+    // so no GROUP BY is needed (#263).
+    $select['Star'] = 'MAX(`Star`.`id`) as `star`';
 }
 
 // Add custom parameters
@@ -190,7 +194,9 @@ $default = array(
     'select' => json_encode($select),
     'sortby' => $class . '.createdon',
     'sortdir' => 'DESC',
-    'groupby' => $class . '.id',
+    // No GROUP BY: every join is many-to-one (MySQL 8
+    // ONLY_FULL_GROUP_BY, #263).
+    'groupby' => '',
     'fastMode' => true,
     'return' => 'data',
     'nestedChunkPrefix' => 'tickets_',

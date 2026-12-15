@@ -75,7 +75,9 @@ if (!function_exists('tickets_ticket_latest_user_comments')) {
                 'Ticket' => $ticketSelect,
                 'Thread' => '`Thread`.`comments`',
             ),
-            'groupby' => '`TicketComment`.`id`',
+            // No GROUP BY: joins are many-to-one (MySQL 8
+            // ONLY_FULL_GROUP_BY, #263).
+            'groupby' => '',
         );
     }
 }

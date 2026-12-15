@@ -123,7 +123,7 @@ composer test:coverage     # unit tests with coverage report
 MODX_TEST_BASE=/path/to/modx/ composer test:integration   # integration + smoke, needs installed MODX with Tickets
 ```
 
-CI (`.github/workflows/tests.yml`) runs PHP lint, unit tests, integration install (MODX 2.8.8 + MariaDB; the release-package job installs on MySQL 8), smoke tests for all snippets and a coverage job (PHP 8.2) on PHP 8.0–8.2. Release builds are produced by `.github/workflows/release.yml` on version tags.
+CI (`.github/workflows/tests.yml`) runs PHP lint, unit tests, integration install (MODX 2.8.8 + MySQL 8), smoke tests for all snippets and a coverage job (PHP 8.2) on PHP 8.0–8.2. Release builds are produced by `.github/workflows/release.yml` on version tags.
 
 ## Contributing
 

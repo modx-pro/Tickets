@@ -48,7 +48,7 @@ $leftJoin = array(
     'Section' => array('class' => 'TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
     'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `Ticket`.`createdby`'),
     'Profile' => array('class' => 'modUserProfile', 'on' => '`Profile`.`internalKey` = `User`.`id`'),
-    'Total' => array('class' => 'TicketTotal'),
+    'Total' => array('class' => 'TicketTotal', 'on' => '`Total`.`id` = `Ticket`.`id` AND `Total`.`class` = "Ticket"'),
 );
 if ($Tickets->authenticated) {
     $leftJoin['Vote'] = array(
@@ -61,7 +61,9 @@ if ($Tickets->authenticated) {
     );
     $leftJoin['Thread'] = array(
         'class' => 'TicketThread',
-        'on' => '`Thread`.`resource` = `Ticket`.`id` AND `Thread`.`deleted` = 0',
+        // Canonical thread only: keeps the join many-to-one so the
+        // listing needs no GROUP BY (MySQL 8 ONLY_FULL_GROUP_BY, #263).
+        'on' => '`Thread`.`resource` = `Ticket`.`id` AND `Thread`.`name` = CONCAT(\'resource-\', `Ticket`.`id`) AND `Thread`.`deleted` = 0',
     );
 }
 
@@ -77,7 +79,9 @@ $select = array(
 );
 if ($Tickets->authenticated) {
     $select['Vote'] = '`Vote`.`value` as `vote`';
-    $select['Star'] = 'COUNT(`Star`.`id`) as `star`';
+    // Star join is unique per (ticket, user): MAX replaces COUNT
+    // so no GROUP BY is needed (#263).
+    $select['Star'] = 'MAX(`Star`.`id`) as `star`';
     $select['Thread'] = '`Thread`.`id` as `thread`';
 }
 $pdoFetch->addTime('Conditions prepared');
@@ -103,7 +107,10 @@ $default = array(
     'select' => json_encode($select),
     'sortby' => 'createdon',
     'sortdir' => 'DESC',
-    'groupby' => $class . '.id',
+    // No GROUP BY: every join above is many-to-one after the class
+    // criteria on Total/Thread, and no aggregates remain. GROUP BY
+    // Ticket.id broke on MySQL 8 ONLY_FULL_GROUP_BY (#263).
+    'groupby' => '',
     'return' => !empty($returnIds)
         ? 'ids'
         : 'data',

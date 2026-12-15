@@ -34,7 +34,7 @@ $pdoFetch->addTime('Conditions prepared');
 
 // Joining tables
 $leftJoin = array(
-    'Total' => array('class' => 'TicketTotal'),
+    'Total' => array('class' => 'TicketTotal', 'on' => '`Total`.`id` = `TicketsSection`.`id` AND `Total`.`class` = "TicketsSection"'),
 );
 
 // Fields to select
@@ -50,7 +50,9 @@ $default = array(
     'where' => json_encode($where),
     'leftJoin' => json_encode($leftJoin),
     'select' => json_encode($select),
-    'groupby' => $class . '.id',
+    // No GROUP BY: Total join is unique per section after the class
+    // criteria (MySQL 8 ONLY_FULL_GROUP_BY, #263).
+    'groupby' => '',
     'sortby' => 'views',
     'sortdir' => 'DESC',
     'return' => !empty($returnIds)

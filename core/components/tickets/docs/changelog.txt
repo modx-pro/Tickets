@@ -17,6 +17,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- Листинговые сниппеты (`getTickets`, `getTicketsSections`, `getComments`, `TicketComments`, `TicketLatest`) больше не используют `GROUP BY` с многозначными джойнами: запросы выполняются на MySQL 8 с дефолтным `ONLY_FULL_GROUP_BY`. Джойн `TicketTotal` уточнён критерием класса, `TicketThread` — канонической веткой `resource-{id}` (#263).
 - PHP 8.2: объявлено свойство `Tickets::$config` (динамическое свойство) (#243).
 - `getTickets` больше не включает `display_errors` (#248) и не падает на `abs()` при отсутствующей строке `TicketTotal` (#264); тот же каст в `TicketMeta`.
 
