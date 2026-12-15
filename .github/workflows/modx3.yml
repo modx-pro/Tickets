@@ -121,3 +121,7 @@ jobs:
         env:
           MODX_TEST_BASE: ${{ github.workspace }}/modx/
         run: php _build/ci-smoke-modx3-comments.php
+      - name: Web snippets/processors smoke (MODX 3)
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: php _build/ci-smoke-modx3-web.php

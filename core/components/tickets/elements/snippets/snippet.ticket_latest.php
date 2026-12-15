@@ -16,16 +16,14 @@ if (!empty($cacheKey) && $output = $modx->cacheManager->get('tickets/latest.' . 
 }
 
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService(
-    'tickets',
-    'Tickets',
-    $ticketsCorePath . 'model/tickets/',
-    $scriptProperties
-);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 /** @var pdoFetch $pdoFetch */
 $pdoFetch = $modx->getService('pdoFetch');
+// pdoTools3 fast mode renders via Fenom, which does not process
+// MODX 2 [[+placeholder]] chunk syntax; force the parser path.
+$scriptProperties['fastMode'] = false;
 $pdoFetch->setConfig($scriptProperties);
 $pdoFetch->addTime('pdoTools loaded');
 
@@ -37,7 +35,7 @@ if ($action == 'tickets' && ($scriptProperties['tpl'] ?? 'tpl.Tickets.comment.la
     $scriptProperties['tpl'] = 'tpl.Tickets.ticket.latest';
 }
 $where = $action == 'tickets'
-    ? array('class_key' => 'Ticket')
+    ? array('class_key' => 'tickets\Model\Ticket')
     : array();
 
 if (empty($showUnpublished)) {
@@ -125,26 +123,26 @@ $threadFirst = ($action == 'comments' && empty($user));
 
 if ($action == 'comments') {
     $ticketSelect = $modx->getSelectColumns(
-        'Ticket',
+        'tickets\Model\Ticket',
         'Ticket',
         'ticket.',
         array('id', 'pagetitle', 'uri', 'alias', 'parent', 'context_key'),
         false
     );
     $commentSelect = !empty($includeContent)
-        ? $modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw'), true)
-        : $modx->getSelectColumns('TicketComment', 'TicketComment', '', array('text', 'raw'), true);
+        ? $modx->getSelectColumns('tickets\Model\TicketComment', 'TicketComment', '', array('raw'), true)
+        : $modx->getSelectColumns('tickets\Model\TicketComment', 'TicketComment', '', array('text', 'raw'), true);
     $actorSelect = array(
         'Section' => $modx->getSelectColumns(
-            'TicketsSection',
+            'tickets\Model\TicketsSection',
             'Section',
             'section.',
             array('id', 'pagetitle'),
             false
         ),
-        'User' => $modx->getSelectColumns('modUser', 'User', '', array('username')),
+        'User' => $modx->getSelectColumns('MODX\Revolution\modUser', 'User', '', array('username')),
         'Profile' => $modx->getSelectColumns(
-            'modUserProfile',
+            'MODX\Revolution\modUserProfile',
             'Profile',
             '',
             array('email', 'fullname', 'photo'),
@@ -152,10 +150,10 @@ if ($action == 'comments') {
         ),
     );
     $leftJoin = array(
-        'Section' => array('class' => 'TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
-        'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `TicketComment`.`createdby`'),
+        'Section' => array('class' => 'tickets\Model\TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
+        'User' => array('class' => 'MODX\Revolution\modUser', 'on' => '`User`.`id` = `TicketComment`.`createdby`'),
         'Profile' => array(
-            'class' => 'modUserProfile',
+            'class' => 'MODX\Revolution\modUserProfile',
             'on' => '`Profile`.`internalKey` = `TicketComment`.`createdby`',
         ),
     );
@@ -173,26 +171,27 @@ if ($action == 'comments') {
     $select = array_merge($query['select'], $actorSelect);
     $groupby = $query['groupby'];
 } elseif ($action == 'tickets') {
-    $class = 'Ticket';
+    $class = 'tickets\Model\Ticket';
     $leftJoin = array(
         'Thread' => array(
-            'class' => 'TicketThread',
+            'class' => 'tickets\Model\TicketThread',
             // Canonical thread only: keeps the join many-to-one so
             // no GROUP BY is needed (MySQL 8 ONLY_FULL_GROUP_BY, #263).
             'on' => '`Thread`.`resource` = `Ticket`.`id` AND `Thread`.`name` = CONCAT(\'resource-\', `Ticket`.`id`) AND `Thread`.`deleted` = 0',
         ),
-        'Section' => array('class' => 'TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
-        'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `Ticket`.`createdby`'),
-        'Profile' => array('class' => 'modUserProfile', 'on' => '`Profile`.`internalKey` = `Ticket`.`createdby`'),
+        'Section' => array('class' => 'tickets\Model\TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
+        'User' => array('class' => 'MODX\Revolution\modUser', 'on' => '`User`.`id` = `Ticket`.`createdby`'),
+        'Profile' => array('class' => 'MODX\Revolution\modUserProfile', 'on' => '`Profile`.`internalKey` = `Ticket`.`createdby`'),
     );
     $select = array(
         'Ticket' => !empty($includeContent)
-            ? $modx->getSelectColumns('Ticket', 'Ticket')
-            : $modx->getSelectColumns('Ticket', 'Ticket', '', array('content'), true),
+            ? $modx->getSelectColumns('tickets\Model\Ticket', 'Ticket')
+            : $modx->getSelectColumns('tickets\Model\Ticket', 'Ticket', '', array('content'), true),
         'Thread' => '`Thread`.`id` as `thread`, `Thread`.`comments`',
-        'Section' => $modx->getSelectColumns('TicketsSection', 'Section', 'section.', array('content'), true),
-        'User' => $modx->getSelectColumns('modUser', 'User', '', array('username')),
-        'Profile' => $modx->getSelectColumns('modUserProfile', 'Profile', '', array('id'), true),
+        'Section' => $modx->getSelectColumns('tickets\Model\TicketsSection', 'Section', 'section.', array('content'), true),
+        'User' => $modx->getSelectColumns('MODX\Revolution\modUser', 'User', '', array('username')),
+        // sessionid excluded: pdoTools3 rejects sensitive user columns.
+        'Profile' => $modx->getSelectColumns('MODX\Revolution\modUserProfile', 'Profile', '', array('id', 'sessionid'), true),
     );
     // No GROUP BY: every join is many-to-one (#263).
     $groupby = '';

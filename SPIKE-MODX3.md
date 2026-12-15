@@ -225,3 +225,80 @@ cron/action bootstraps.
   API) and the `runProcessor` FQCN route for the 49 remaining processors;
   minimum supported MODX 3.x version is still a maintainer decision in
   #262.
+
+## Increment 5 (remaining web surface) — status
+
+- Web processors ported: `Tickets\Processors\Web\Comment\{Star,Vote}`,
+  `Web\Ticket\{Star,Vote,Delete,Undelete,GetList}`,
+  `Web\Section\GetList`, `Web\Thread\Get`,
+  `Web\File\{Upload,UploadComment,Delete,Desc,Sort}` on MODX 3
+  Model/Resource processor bases. `web/file/upload.comment` file
+  renamed to `uploadcomment.class.php` (`UploadComment extends
+  Upload` via the namespace autoloader, no relative include).
+  Service `runProcessor` calls use processor FQCNs; the POST guard
+  now also matches the `Tickets\Processors\Web\` prefix and the
+  read-only list uses FQCNs. `resource/create|update` still resolve
+  through MODX 3's legacy-action mapping to core Resource processors.
+- Upload accepts both legacy short class names and the FQCNs the
+  service passes, normalizing to `tickets\Model\Ticket` /
+  `tickets\Model\TicketComment` for `TicketFile.class`.
+- Ticket Delete/Undelete keep the legacy author/deleter rule by
+  overriding `checkPermissions()` + `initialize()`; the core
+  processors' `delete_document`/`undelete_document` permissions and
+  resource ACL policy checks would lock regular ticket authors out
+  of the frontend flow. `process()` (locks, events, cache) stays in
+  the core classes.
+- Snippets ported: `getComments`, `getSections`, `getTickets`,
+  `getStars`, `TicketLatest` (+ `ticketlatestqueries.inc.php`),
+  `TicketMeta`, `TicketForm`, `subscribeAuthor` — direct `Tickets`
+  construction, `tickets\Model\*` / `MODX\Revolution\*` class
+  strings, FQCN `class`/`class_key` criteria, `fastMode=false`
+  forced for pdoTools3/Fenom, `sessionid` excluded from every
+  `modUserProfile` select (pdoTools3 sensitive-column check).
+  `getStars` accepts short names and FQCNs and normalizes.
+- Plugin ported to FQCN class strings (`class_key` checks,
+  `instanceof \tickets\Model\Ticket`). The `AuthorProfile`
+  relation on `modUser` is still not in the MODX 3 metadata
+  (increment 2 note); plugin user-profile paths keep the legacy
+  `getOne('AuthorProfile')` call until that lands.
+- `Tickets` service: `instanceof \FormIt` (was unqualified inside
+  the `Tickets` namespace, always false) and an ms2Gallery
+  file-exists guard before the legacy `getService` call; both
+  integrations stay no-ops when the extras are absent (#262
+  decisions still open).
+- CI adds `_build/ci-smoke-modx3-web.php`: seeds
+  section/ticket/thread/comment/file, renders all ported snippets
+  and runs every ported web processor by FQCN (vote/star/file
+  desc-sort-delete/ticket delete-undelete), asserting DB state.
+  `MODX 3 spike` and `Tests` jobs are green (`SMOKE3_WEB_OK`).
+
+### API drift found while porting increment 5
+
+- **ONLY_FULL_GROUP_BY on MySQL 8**: authenticated `getTickets` /
+  `getComments` listings failed (`MAX(Star.id)` aggregate without
+  GROUP BY, plus `Thread.id` not functionally dependent on
+  `Ticket.id`). Fixed the same way `TicketComments` was: GROUP BY
+  the main PK plus `MAX(Thread.id)` where the joined column is not
+  PK-determined. MariaDB (MODX 2 CI) tolerated the old queries.
+- **`getSelectColumns` fields argument is an include list** by
+  default in xPDO (`$exclude = false`): `Thread\Get` passed
+  `array('raw','email','ip')` expecting exclusion, so it selected
+  ONLY those fields (the exact leak its comment warns about) and
+  `ORDER BY id` became ambiguous across joins, returning empty.
+  Fixed to exclude mode + qualified sortby. Latent legacy bug,
+  now documented here.
+- **Snippet delegation via scriptProperties**: `getStars` passed
+  the user-supplied `class=Ticket` through, and the delegated
+  snippet's `array_merge($default, $scriptProperties)` let it
+  override the FQCN pdoFetch class with a nonexistent global
+  class. The delegator now normalizes `class` to the FQCN.
+- **Processor list results**: MODX 3 `outputArray()` returns a
+  JSON string (`results`/`total`), so `ProcessorResponse::
+  getObject()` is empty for GetList-style processors; callers
+  must read `getResponse()` (the `TicketForm` snippet already did).
+- **modResource::beforeSave** forces `createdby` to the current
+  user on insert when empty; vote fixtures in smoke flip it after
+  seeding (test-only concern).
+
+Remaining for the spike: mgr processors (35), mgr controllers +
+ExtJS, cron bootstraps, Fenom chunk pass, connector.php.

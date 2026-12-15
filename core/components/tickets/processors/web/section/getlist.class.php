@@ -1,29 +1,27 @@
 <?php
 
-/**
- * Parent class lives in the MODX core, which is not part of this package.
- *
- * @method mixed getProperty(string $k, mixed $default = null)
- */
-class TicketsSectionGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Web\Section;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
-    public $classKey = 'TicketsSection';
+    public $objectType = 'TicketsSection';
+    public $classKey = 'tickets\Model\TicketsSection';
     public $defaultSortField = 'pagetitle';
     public $defaultSortDirection = 'ASC';
     private $current_category = 0;
 
 
     /**
-     * @param xPDOQuery $c
+     * @param \xPDO\Om\xPDOQuery $c
      *
-     * @return xPDOQuery
+     * @return \xPDO\Om\xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
         $context = array_map('trim', explode(',', $this->getProperty('context', $this->modx->context->key)));
 
         $c->where(array(
-            'class_key' => 'TicketsSection',
+            'class_key' => 'tickets\\Model\\TicketsSection',
             'published' => 1,
             'deleted' => 0,
             'context_key:IN' => $context,
@@ -35,7 +33,7 @@ class TicketsSectionGetListProcessor extends modObjectGetListProcessor
             $c->sortby($sortby, $sortdir);
         }
 
-        if (!empty($_REQUEST['tid']) && $tmp = $this->modx->getObject('Ticket', (int)$_REQUEST['tid'])) {
+        if (!empty($_REQUEST['tid']) && $tmp = $this->modx->getObject('tickets\\Model\\Ticket', (int)$_REQUEST['tid'])) {
             $this->current_category = $tmp->get('parent');
         }
 
@@ -121,9 +119,9 @@ class TicketsSectionGetListProcessor extends modObjectGetListProcessor
         $list = $this->beforeIteration($list);
 
         $this->currentIndex = 0;
-        /** @var xPDOObject|modAccessibleObject $object */
+        /** @var \xPDO\Om\xPDOObject|\MODX\Revolution\modAccessibleObject $object */
         foreach ($data['results'] as $object) {
-            $check = $object instanceof modAccessibleObject &&
+            $check = $object instanceof \MODX\Revolution\modAccessibleObject &&
                 !$object->checkPolicy(array('section_add_children' => true)) &&
                 $object->get('id') != $this->current_category;
             if ($check) {
@@ -143,15 +141,14 @@ class TicketsSectionGetListProcessor extends modObjectGetListProcessor
 
 
     /**
-     * @param xPDOObject $object
+     * @param \xPDO\Om\xPDOObject $object
      *
      * @return array
      */
-    public function prepareRow(xPDOObject $object)
+    public function prepareRow(\xPDO\Om\xPDOObject $object)
     {
         return $object->toArray();
     }
 
 }
 
-return 'TicketsSectionGetListProcessor';

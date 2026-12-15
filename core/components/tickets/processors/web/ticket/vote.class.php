@@ -1,16 +1,20 @@
 <?php
 
-class TicketVoteProcessor extends modObjectCreateProcessor
+namespace Tickets\Processors\Web\Ticket;
+
+use PDO;
+
+class Vote extends \MODX\Revolution\Processors\Model\CreateProcessor
 {
-    /** @var TicketVote $object */
+    /** @var \tickets\Model\TicketVote $object */
     public $object;
     public $objectType = 'TicketVote';
-    public $classKey = 'TicketVote';
+    public $classKey = 'tickets\Model\TicketVote';
     public $languageTopics = array('tickets:default');
     public $beforeSaveEvent = 'OnBeforeTicketVote';
     public $afterSaveEvent = 'OnTicketVote';
     public $permission = 'ticket_vote';
-    /** @var Ticket|modResource $ticket */
+    /** @var \tickets\Model\Ticket|\MODX\Revolution\modResource $ticket */
     private $ticket;
 
 
@@ -23,13 +27,13 @@ class TicketVoteProcessor extends modObjectCreateProcessor
 
         if (!$this->modx->user->isAuthenticated($this->modx->context->key)) {
             return $this->modx->lexicon('permission_denied');
-        } elseif (!$this->ticket = $this->modx->getObject('modResource', $id)) {
+        } elseif (!$this->ticket = $this->modx->getObject('MODX\Revolution\modResource', $id)) {
             return $this->modx->lexicon('ticket_err_ticket');
         } elseif ($this->ticket->createdby == $this->modx->user->id) {
             return $this->modx->lexicon('ticket_err_vote_own');
-        } /** @var TicketVote $vote */
+        } /** @var \tickets\Model\TicketVote $vote */
         elseif ($this->modx->getCount($this->classKey,
-            array('id' => $id, 'createdby' => $this->modx->user->id, 'class' => 'Ticket'))
+            array('id' => $id, 'createdby' => $this->modx->user->id, 'class' => 'tickets\Model\Ticket'))
         ) {
             return $this->modx->lexicon('ticket_err_vote_already');
         }
@@ -43,7 +47,7 @@ class TicketVoteProcessor extends modObjectCreateProcessor
      */
     public function beforeSave()
     {
-        /** @var TicketsSection $section */
+        /** @var \tickets\Model\TicketsSection $section */
         if ($section = $this->ticket->getOne('Section')) {
             $ratings = $section->getProperties('ratings');
             if (isset($ratings['days_ticket_vote']) && $ratings['days_ticket_vote'] !== '') {
@@ -68,7 +72,7 @@ class TicketVoteProcessor extends modObjectCreateProcessor
 
         $this->object->set('id', $this->ticket->id);
         $this->object->set('owner', $this->ticket->createdby);
-        $this->object->set('class', 'Ticket');
+        $this->object->set('class', 'tickets\Model\Ticket');
         $this->object->set('value', $value);
         $this->object->set('ip', $ip['ip']);
         $this->object->set('createdon', date('Y-m-d H:i:s'));
@@ -83,13 +87,13 @@ class TicketVoteProcessor extends modObjectCreateProcessor
      */
     public function cleanup()
     {
-        if ($this->ticket instanceof Ticket) {
+        if ($this->ticket instanceof \tickets\Model\Ticket) {
             $rating = $this->ticket->getRating();
         } else {
             $rating = array('rating' => 0, 'rating_plus' => 0, 'rating_minus' => 0);
 
-            $q = $this->modx->newQuery('TicketVote', array('id' => $this->ticket->id, 'class' => 'Ticket'));
-            $q->innerJoin('modUser', 'modUser', '`modUser`.`id` = `TicketVote`.`createdby`');
+            $q = $this->modx->newQuery('tickets\Model\TicketVote', array('id' => $this->ticket->id, 'class' => 'tickets\Model\Ticket'));
+            $q->innerJoin('MODX\Revolution\modUser', 'User', '`User`.`id` = `TicketVote`.`createdby`');
             $q->select('value');
             $tstart = microtime(true);
             if ($q->prepare() && $q->stmt->execute()) {
@@ -113,5 +117,3 @@ class TicketVoteProcessor extends modObjectCreateProcessor
     }
 
 }
-
-return 'TicketVoteProcessor';

@@ -1,12 +1,14 @@
 <?php
 /** @var array $scriptProperties */
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 /** @var pdoFetch $pdoFetch */
 $pdoFetch = $modx->getService('pdoFetch');
+// pdoTools3 fast mode renders via Fenom, which does not process
+// MODX 2 [[+placeholder]] chunk syntax; force the parser path.
+$scriptProperties['fastMode'] = false;
 $pdoFetch->setConfig($scriptProperties);
 $pdoFetch->addTime('pdoTools loaded');
 
@@ -19,7 +21,7 @@ if (!empty($parents) || !empty($resources) || !empty($threads)) {
     $options = array(
         'innerJoin' => array(
             'Thread' => array(
-                'class' => 'TicketThread',
+                'class' => 'tickets\Model\TicketThread',
                 'on' => '`Ticket`.`id` = `Thread`.`resource`',
             ),
         ),
@@ -60,7 +62,7 @@ if (!empty($parents) || !empty($resources) || !empty($threads)) {
         }
     }
 
-    $rows = $pdoFetch->getCollection('Ticket', $where, $options);
+    $rows = $pdoFetch->getCollection('tickets\Model\Ticket', $where, $options);
     $threads = array();
     foreach ($rows as $item) {
         $threads[] = $item['id'];
@@ -71,7 +73,7 @@ if (!empty($parents) || !empty($resources) || !empty($threads)) {
 }
 
 // Prepare query to db
-$class = 'TicketComment';
+$class = 'tickets\Model\TicketComment';
 $where = array();
 if (empty($showUnpublished)) {
     $where['published'] = 1;
@@ -130,45 +132,48 @@ if (!empty($comments)) {
 // Joining tables
 $innerJoin = array(
     'Thread' => array(
-        'class' => 'TicketThread',
+        'class' => 'tickets\Model\TicketThread',
         'on' => '`Thread`.`id` = `TicketComment`.`thread`',
     ),
 );
 $leftJoin = array(
-    'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `TicketComment`.`createdby`'),
-    'Profile' => array('class' => 'modUserProfile', 'on' => '`Profile`.`internalKey` = `TicketComment`.`createdby`'),
-    'Ticket' => array('class' => 'Ticket', 'on' => '`Ticket`.`id` = `Thread`.`resource`'),
-    'Section' => array('class' => 'TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
+    'User' => array('class' => 'MODX\Revolution\modUser', 'on' => '`User`.`id` = `TicketComment`.`createdby`'),
+    'Profile' => array('class' => 'MODX\Revolution\modUserProfile', 'on' => '`Profile`.`internalKey` = `TicketComment`.`createdby`'),
+    'Ticket' => array('class' => 'tickets\Model\Ticket', 'on' => '`Ticket`.`id` = `Thread`.`resource`'),
+    'Section' => array('class' => 'tickets\Model\TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
 );
 if ($Tickets->authenticated) {
     $leftJoin['Vote'] = array(
-        'class' => 'TicketVote',
-        'on' => '`Vote`.`id` = `TicketComment`.`id` AND `Vote`.`class` = "TicketComment" AND `Vote`.`createdby` = ' . $modx->user->id,
+        'class' => 'tickets\Model\TicketVote',
+        'on' => '`Vote`.`id` = `TicketComment`.`id` AND `Vote`.`class` = "tickets\Model\TicketComment" AND `Vote`.`createdby` = ' . $modx->user->id,
     );
     $leftJoin['Star'] = array(
-        'class' => 'TicketStar',
-        'on' => '`Star`.`id` = `TicketComment`.`id` AND `Star`.`class` = "TicketComment" AND `Star`.`createdby` = ' . $modx->user->id,
+        'class' => 'tickets\Model\TicketStar',
+        'on' => '`Star`.`id` = `TicketComment`.`id` AND `Star`.`class` = "tickets\Model\TicketComment" AND `Star`.`createdby` = ' . $modx->user->id,
     );
 }
 // Fields to select
 $select = array(
-    'TicketComment' => $modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw'), true),
+    'TicketComment' => $modx->getSelectColumns('tickets\Model\TicketComment', 'TicketComment', '', array('raw'), true),
     'Thread' => '`Thread`.`resource`, `Thread`.`comments`',
     'User' => '`User`.`username`',
-    'Profile' => $modx->getSelectColumns('modUserProfile', 'Profile', '', array('id', 'email'),
+    // sessionid excluded: pdoTools3 rejects sensitive user columns.
+    'Profile' => $modx->getSelectColumns('MODX\Revolution\modUserProfile', 'Profile', '', array('id', 'email', 'sessionid'),
             true) . ',`Profile`.`email` as `user_email`',
     'Ticket' => !empty($includeContent)
-        ? $modx->getSelectColumns('Ticket', 'Ticket', 'ticket.')
-        : $modx->getSelectColumns('Ticket', 'Ticket', 'ticket.', array('content'), true),
+        ? $modx->getSelectColumns('tickets\Model\Ticket', 'Ticket', 'ticket.')
+        : $modx->getSelectColumns('tickets\Model\Ticket', 'Ticket', 'ticket.', array('content'), true),
     'Section' => !empty($includeContent)
-        ? $modx->getSelectColumns('TicketsSection', 'Section', 'section.')
-        : $modx->getSelectColumns('TicketsSection', 'Section', 'section.', array('content'), true),
+        ? $modx->getSelectColumns('tickets\Model\TicketsSection', 'Section', 'section.')
+        : $modx->getSelectColumns('tickets\Model\TicketsSection', 'Section', 'section.', array('content'), true),
 );
 if ($Tickets->authenticated) {
     $select['Vote'] = '`Vote`.`value` as `vote`';
-    // Star join is unique per (comment, user): MAX replaces COUNT
-    // so no GROUP BY is needed (#263).
+    // Star join is unique per (comment, user): MAX replaces COUNT.
+    // The aggregate still requires GROUP BY on the comment PK
+    // under MySQL 8 ONLY_FULL_GROUP_BY (same fix as TicketComments).
     $select['Star'] = 'MAX(`Star`.`id`) as `star`';
+    $scriptProperties['groupby'] = 'TicketComment.id';
 }
 
 // Add custom parameters
@@ -194,8 +199,9 @@ $default = array(
     'select' => json_encode($select),
     'sortby' => $class . '.createdon',
     'sortdir' => 'DESC',
-    // No GROUP BY: every join is many-to-one (MySQL 8
-    // ONLY_FULL_GROUP_BY, #263).
+    // No GROUP BY for guests: every join is many-to-one.
+    // Authenticated requests group by the comment PK for the
+    // MAX(Star.id) aggregate (see above).
     'groupby' => '',
     'fastMode' => true,
     'return' => 'data',

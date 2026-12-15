@@ -1,8 +1,11 @@
 <?php
 
-class TicketFileDeleteProcessor extends modObjectProcessor
+namespace Tickets\Processors\Web\File;
+
+class Delete extends \MODX\Revolution\Processors\ModelProcessor
 {
-    public $classKey = 'TicketFile';
+    public $objectType = 'TicketFile';
+    public $classKey = 'tickets\Model\TicketFile';
     public $permission = 'ticket_file_delete';
 
 
@@ -25,7 +28,7 @@ class TicketFileDeleteProcessor extends modObjectProcessor
     public function process()
     {
         $id = (int)$this->getProperty('id');
-        /** @var TicketFile $file */
+        /** @var \tickets\Model\TicketFile $file */
         if (!$file = $this->modx->getObject($this->classKey, $id)) {
             return $this->failure($this->modx->lexicon('ticket_err_file_ns'));
         } elseif ($file->createdby != $this->modx->user->id && !$this->modx->user->isMember('Administrator')) {
@@ -43,5 +46,3 @@ class TicketFileDeleteProcessor extends modObjectProcessor
     }
 
 }
-
-return 'TicketFileDeleteProcessor';

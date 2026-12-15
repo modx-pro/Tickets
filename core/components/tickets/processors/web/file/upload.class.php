@@ -1,15 +1,18 @@
 <?php
 
-class TicketFileUploadProcessor extends modObjectProcessor
+namespace Tickets\Processors\Web\File;
+
+class Upload extends \MODX\Revolution\Processors\ModelProcessor
 {
-    public $classKey = 'TicketFile';
+    public $objectType = 'TicketFile';
+    public $classKey = 'tickets\Model\TicketFile';
     public $languageTopics = array('tickets:default');
     public $permission = 'ticket_file_upload';
-    /** @var modMediaSource $mediaSource */
+    /** @var \MODX\Revolution\Sources\modMediaSource $mediaSource */
     public $mediaSource;
-    /** @var Ticket $ticket */
+    /** @var \tickets\Model\Ticket $ticket */
     protected $ticket = 0;
-    protected $class = 'Ticket';
+    protected $class = 'tickets\Model\Ticket';
 
 
     public function initialize()
@@ -19,8 +22,8 @@ class TicketFileUploadProcessor extends modObjectProcessor
         }
 
         $tid = (int)$this->getProperty('tid');
-        if (!$this->ticket = $this->modx->getObject('Ticket', $tid)) {
-            $this->ticket = $this->modx->newObject('Ticket');
+        if (!$this->ticket = $this->modx->getObject('tickets\\Model\\Ticket', $tid)) {
+            $this->ticket = $this->modx->newObject('tickets\\Model\\Ticket');
             $this->ticket->set('id', 0);
         } elseif (!$this->isAllowedOwner($this->ticket)) {
             return $this->modx->lexicon('access_denied');
@@ -32,8 +35,8 @@ class TicketFileUploadProcessor extends modObjectProcessor
         // (e.g. web-accessible) source.
         $sourceId = $this->resolveSourceId();
         if ($sourceId) {
-            /** @var modMediaSource $mediaSource */
-            $mediaSource = $this->modx->getObject('sources.modMediaSource', $sourceId);
+            /** @var \MODX\Revolution\Sources\modMediaSource $mediaSource */
+            $mediaSource = $this->modx->getObject('MODX\\Revolution\\Sources\\modMediaSource', $sourceId);
             if ($mediaSource) {
                 $mediaSource->set('ctx', $this->modx->context->key);
                 if ($mediaSource->initialize()) {
@@ -46,18 +49,26 @@ class TicketFileUploadProcessor extends modObjectProcessor
             return $this->modx->lexicon('ticket_err_source_initialize');
         }
 
-        $class = $this->getProperty('class', 'Ticket');
-        if (!in_array($class, array('Ticket', 'TicketComment'), true)) {
+        // The service passes FQCN class names; the legacy short
+        // names are still accepted and normalized.
+        $class = $this->getProperty('class', 'tickets\\Model\\Ticket');
+        $classMap = array(
+            'Ticket' => 'tickets\\Model\\Ticket',
+            'tickets\\Model\\Ticket' => 'tickets\\Model\\Ticket',
+            'TicketComment' => 'tickets\\Model\\TicketComment',
+            'tickets\\Model\\TicketComment' => 'tickets\\Model\\TicketComment',
+        );
+        if (!isset($classMap[$class])) {
             return $this->modx->lexicon('access_denied');
         }
-        $this->class = $class;
+        $this->class = $classMap[$class];
 
         return true;
     }
 
 
     /**
-     * @param Ticket $object
+     * @param \tickets\Model\Ticket $object
      *
      * @return bool
      */
@@ -79,9 +90,8 @@ class TicketFileUploadProcessor extends modObjectProcessor
      */
     protected function resolveSourceId()
     {
-        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-        if ($Tickets instanceof Tickets && !empty($Tickets->config['source'])) {
+        $Tickets = $this->modx->getService('tickets');
+        if ($Tickets instanceof \Tickets\Tickets && !empty($Tickets->config['source'])) {
             return (int)$Tickets->config['source'];
         }
 
@@ -128,7 +138,7 @@ class TicketFileUploadProcessor extends modObjectProcessor
         }
 
         $path = '0/';
-        $filename = !empty($properties['imageNameType']) && $properties['imageNameType'] == 'friendly' && $this->class == 'Ticket'
+        $filename = !empty($properties['imageNameType']) && $properties['imageNameType'] == 'friendly' && $this->class == 'tickets\\Model\\Ticket'
             ? $this->ticket->cleanAlias($data['name'])
             : $data['hash'] . '.' . $extension;
         if (strpos($filename, '.' . $extension) === false) {
@@ -164,8 +174,8 @@ class TicketFileUploadProcessor extends modObjectProcessor
             }
         }
 
-        /** @var TicketFile $uploaded_file */
-        $uploaded_file = $this->modx->newObject('TicketFile', array(
+        /** @var \tickets\Model\TicketFile $uploaded_file */
+        $uploaded_file = $this->modx->newObject('tickets\\Model\\TicketFile', array(
             'parent' => empty($this->ticket->id) ? 0 : $this->ticket->id,
             'name' => $data['name'],
             'file' => $filename,
@@ -188,7 +198,7 @@ class TicketFileUploadProcessor extends modObjectProcessor
 
         $this->mediaSource->createContainer($uploaded_file->get('path'), '/');
         $this->mediaSource->errors = array();
-        if ($this->mediaSource instanceof modFileMediaSource) {
+        if ($this->mediaSource instanceof \MODX\Revolution\Sources\modFileMediaSource) {
             $upload = $this->mediaSource->createObject($uploaded_file->get('path'), $uploaded_file->get('file'), file_get_contents($data['tmp_name']));
         } else {
             $data['name'] = $filename;
@@ -204,7 +214,7 @@ class TicketFileUploadProcessor extends modObjectProcessor
 
             return $this->success('', $uploaded_file);
         } else {
-            $this->modx->log(modX::LOG_LEVEL_ERROR,
+            $this->modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,
                 '[Tickets] Could not save file: ' . print_r($this->mediaSource->getErrors(), 1));
 
             return $this->failure($this->modx->lexicon('ticket_err_file_save'));
@@ -264,4 +274,3 @@ class TicketFileUploadProcessor extends modObjectProcessor
 
 }
 
-return 'TicketFileUploadProcessor';
