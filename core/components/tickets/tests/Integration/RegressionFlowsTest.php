@@ -1,0 +1,315 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ModxPro\Tickets\Tests\Integration;
+
+use Tickets;
+
+/**
+ * Regression flows for the 1.14.3 hardening wave, exercised through
+ * the real processors/service against the installed MODX tree:
+ * comment publication rules, guest edit ownership, voting/starring,
+ * upload denials, mgr publishing, and SQL-fragment regressions.
+ *
+ * Permission-matrix specifics that need fabricated policies are
+ * covered by the unit suite instead; here the installer's admin
+ * (sudo) and the guest user drive the flows end to end.
+ */
+class RegressionFlowsTest extends ModxTestCase
+{
+    /** @var mixed */
+    private static $guestUser;
+
+    /** @var int */
+    private $sectionId = 0;
+
+    /** @var int */
+    private $ticketId = 0;
+
+    /** @var array<int, object> */
+    private $created = array();
+
+    /** @var array<int, int> comment ids created by a test */
+    private $commentIds = array();
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        if (self::$modx) {
+            self::$guestUser = self::$modx->user;
+            if (session_status() === PHP_SESSION_NONE) {
+                session_start();
+            }
+        }
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->logoutGuest();
+
+        $template = (int)self::$modx->resource->get('template');
+        $sectionResponse = self::$modx->runProcessor('resource/create', array(
+            'pagetitle' => '__test_regression_section',
+            'published' => 1,
+            'template' => $template,
+            'parent' => 0,
+            'context_key' => 'web',
+            'class_key' => 'TicketsSection',
+        ));
+        $this->assertFalse($sectionResponse->isError(), 'Section fixture: ' . $sectionResponse->getMessage());
+        $this->sectionId = (int)$sectionResponse->response['object']['id'];
+        $section = self::$modx->getObject('TicketsSection', $this->sectionId);
+        $this->created[] = $section;
+
+        $ticketResponse = self::$modx->runProcessor('resource/create', array(
+            'pagetitle' => '__test_regression_ticket',
+            'alias' => '__test-regression-ticket',
+            'published' => 1,
+            'template' => $template,
+            'parent' => $this->sectionId,
+            'context_key' => 'web',
+            'class_key' => 'Ticket',
+            'introtext' => 'Regression intro',
+            'content' => 'Regression content',
+        ));
+        $this->assertFalse($ticketResponse->isError(), 'Ticket fixture: ' . $ticketResponse->getMessage());
+        $this->ticketId = (int)$ticketResponse->response['object']['id'];
+        $ticket = self::$modx->getObject('Ticket', $this->ticketId);
+        $this->created[] = $ticket;
+
+        foreach (array($section, $ticket) as $fixture) {
+            $fixture->set('published', 1);
+            $fixture->set('publishedon', date('Y-m-d H:i:s'));
+            $fixture->save();
+        }
+        foreach (array(
+            array($this->sectionId, 'TicketsSection'),
+            array($this->ticketId, 'Ticket'),
+        ) as $totalKey) {
+            if (!self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1]))) {
+                \TicketTotal::createAndFetch(self::$modx, $totalKey[0], $totalKey[1]);
+            }
+        }
+        self::$modx->resource = $ticket;
+    }
+
+    protected function tearDown(): void
+    {
+        $this->logoutGuest();
+        foreach (array_reverse($this->commentIds) as $commentId) {
+            if ($comment = self::$modx->getObject('TicketComment', $commentId)) {
+                $comment->remove();
+            }
+        }
+        $this->commentIds = array();
+        self::$modx->resource = self::$guestUser ? self::$modx->getObject('modResource', 1) : null;
+        foreach (array_reverse($this->created) as $resource) {
+            $resource->remove();
+        }
+        $this->created = array();
+        self::$modx->cacheManager->clearCache();
+
+        parent::tearDown();
+    }
+
+    /**
+     * Switch the API-mode modx user to the installer admin (sudo).
+     */
+    private function loginAsAdmin(): void
+    {
+        $admin = self::$modx->getObject('modUser', 1);
+        $this->assertNotEmpty($admin, 'Installer admin user #1 not found');
+        self::$modx->user = $admin;
+        $_SESSION['modx.user.contextTokens'] = array('web' => 1, 'mgr' => 1);
+        $_SESSION['webValidated'] = 1;
+        $_SESSION['mgrValidated'] = 1;
+        unset($_SESSION['modx.user.1.attributes']);
+    }
+
+    private function logoutGuest(): void
+    {
+        if (self::$guestUser) {
+            self::$modx->user = self::$guestUser;
+        }
+        $_SESSION['modx.user.contextTokens'] = array();
+        unset($_SESSION['webValidated'], $_SESSION['mgrValidated']);
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function makeTicketsService(array $config = array()): Tickets
+    {
+        return new Tickets(self::$modx, array_merge(array(
+            'resource' => $this->ticketId,
+            'allowGuest' => true,
+            'allowGuestEdit' => true,
+            'autoPublish' => true,
+            'autoPublishGuest' => true,
+            'requiredFields' => 'name,email',
+            'allowFiles' => true,
+            'json_response' => false,
+        ), $config));
+    }
+
+    /**
+     * @return int created comment id
+     */
+    private function createGuestComment(Tickets $service, string $text): int
+    {
+        $result = $service->saveComment(array(
+            'thread' => 'resource-' . $this->ticketId,
+            'parent' => 0,
+            'text' => $text,
+            'name' => 'Regression Guest',
+            'email' => 'guest@example.test',
+        ));
+        $this->assertTrue($result['success'], 'Guest comment save failed: ' . json_encode($result));
+        $commentId = (int)$result['data']['id'];
+        $this->commentIds[] = $commentId;
+
+        return $commentId;
+    }
+
+    public function testGuestCommentPublishedWhenAutoPublishGuestOn(): void
+    {
+        $commentId = $this->createGuestComment($this->makeTicketsService(), 'GuestFlowPublished');
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertNotEmpty($comment);
+        $this->assertEquals(1, $comment->get('published'));
+        $this->assertEquals(0, $comment->get('createdby'));
+    }
+
+    public function testGuestCommentUnpublishedWhenAutoPublishGuestOff(): void
+    {
+        $service = $this->makeTicketsService(array('autoPublishGuest' => false));
+        $commentId = $this->createGuestComment($service, 'GuestFlowModerated');
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertNotEmpty($comment);
+        $this->assertEmpty($comment->get('published'));
+    }
+
+    public function testDirectProcessorCannotForcePublication(): void
+    {
+        $service = $this->makeTicketsService(array('autoPublishGuest' => false));
+        $result = $service->saveComment(array(
+            'thread' => 'resource-' . $this->ticketId,
+            'parent' => 0,
+            'text' => 'DirectTamperAttempt',
+            'name' => 'Regression Guest',
+            'email' => 'guest@example.test',
+            'published' => 1,
+        ));
+        $this->assertTrue($result['success'], json_encode($result));
+        $commentId = (int)$result['data']['id'];
+        $this->commentIds[] = $commentId;
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertEmpty($comment->get('published'), 'published=1 from the request must not bypass moderation');
+    }
+
+    public function testGuestCanEditOwnCommentWithinWindow(): void
+    {
+        $service = $this->makeTicketsService();
+        $commentId = $this->createGuestComment($service, 'GuestEditOriginal');
+
+        $result = $service->saveComment(array(
+            'id' => $commentId,
+            'thread' => 'resource-' . $this->ticketId,
+            'parent' => 0,
+            'text' => 'GuestEditUpdated',
+            'name' => 'Regression Guest',
+            'email' => 'guest@example.test',
+        ));
+        $this->assertTrue($result['success'], json_encode($result));
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertStringContainsString('GuestEditUpdated', (string)$comment->get('raw'));
+    }
+
+    public function testCommentTextIsSanitizedAndRawPreserved(): void
+    {
+        $commentId = $this->createGuestComment(
+            $this->makeTicketsService(),
+            '<p>Hello</p><script>alert(1)</script>'
+        );
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertStringContainsString('<script>', (string)$comment->get('raw'), 'raw keeps the original text');
+
+        $jevix = self::$modx->getObject('modSnippet', array('name' => 'Jevix'));
+        $isFixture = !$jevix || strpos((string)$jevix->get('content'), 'return $input') !== false;
+        if (!$isFixture) {
+            $this->assertStringNotContainsString('<script>', (string)$comment->get('text'), 'stored text must be Jevix-sanitized');
+        } else {
+            $this->markTestSkipped('Passthrough Jevix fixture in this environment; sanitization covered by unit tests.');
+        }
+    }
+
+    public function testVoteAndStarOnGuestComment(): void
+    {
+        $commentId = $this->createGuestComment($this->makeTicketsService(), 'VoteTargetComment');
+        $this->loginAsAdmin();
+        $service = $this->makeTicketsService();
+
+        $vote = $service->voteComment($commentId, 1);
+        $this->assertTrue($vote['success'], json_encode($vote));
+
+        $star = $service->starComment($commentId);
+        $this->assertTrue($star['success'], json_encode($star));
+        $this->assertNotEmpty(
+            self::$modx->getObject('TicketStar', array('id' => $commentId, 'class' => 'TicketComment', 'createdby' => 1)),
+            'Star row was not created'
+        );
+    }
+
+    public function testFileUploadRejectsLocalFileProperty(): void
+    {
+        $this->loginAsAdmin();
+        $filesBefore = self::$modx->getCount('TicketFile', array('class' => 'Ticket'));
+        $response = self::$modx->runProcessor('web/file/upload', array(
+            'file' => '/etc/passwd',
+            'tid' => $this->ticketId,
+            'class' => 'Ticket',
+        ), array('processors_path' => MODX_CORE_PATH . 'components/tickets/processors/'));
+        $this->assertTrue($response->isError(), 'file= local path must not be accepted as an upload');
+        $this->assertSame($filesBefore, self::$modx->getCount('TicketFile', array('class' => 'Ticket')));
+    }
+
+    public function testFileUploadRejectsArbitraryClass(): void
+    {
+        $this->loginAsAdmin();
+        $response = self::$modx->runProcessor('web/file/upload', array(
+            'tid' => $this->ticketId,
+            'class' => 'modUser',
+        ), array('processors_path' => MODX_CORE_PATH . 'components/tickets/processors/'));
+        $this->assertTrue($response->isError(), 'Arbitrary processor class must be rejected');
+    }
+
+    public function testMgrPublishProcessorPublishesComment(): void
+    {
+        $commentId = $this->createGuestComment(
+            $this->makeTicketsService(array('autoPublishGuest' => false)),
+            'MgrPublishTarget'
+        );
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertEmpty($comment->get('published'));
+
+        $this->loginAsAdmin();
+        $response = self::$modx->runProcessor('mgr/comment/publish', array('id' => $commentId), array(
+            'processors_path' => MODX_CORE_PATH . 'components/tickets/processors/',
+        ));
+        $this->assertFalse($response->isError(), 'mgr publish failed: ' . $response->getMessage());
+        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $this->assertEquals(1, $comment->get('published'));
+    }
+
+    public function testGetCommentsUserFilterDoesNotLeakOnSqlPayload(): void
+    {
+        $this->createGuestComment($this->makeTicketsService(), 'SqlPayloadCanaryText');
+        $out = (string)$this->runTicketsSnippet('getComments', array(
+            'user' => "x') OR ('1'='1",
+            'tpl' => '@INLINE [[+text]];',
+        ));
+        $this->assertStringNotContainsString('SqlPayloadCanaryText', $out);
+    }
+}
