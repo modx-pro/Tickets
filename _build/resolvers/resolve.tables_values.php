@@ -10,7 +10,7 @@ if ($transport->xpdo) {
     switch ($options[xPDOTransport::PACKAGE_ACTION]) {
         case xPDOTransport::ACTION_INSTALL:
         case xPDOTransport::ACTION_UPGRADE:
-            $modx->addPackage('Tickets\\Model', $modelPath, null);
+            $modx->addPackage('tickets\\Model', $modelPath, null);
 
             // Update comments count
             $threads = $modx->getIterator('tickets\Model\TicketThread', array('comments' => 0));

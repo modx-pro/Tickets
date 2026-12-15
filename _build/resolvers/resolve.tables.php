@@ -10,7 +10,7 @@ if ($transport->xpdo) {
     switch ($options[xPDOTransport::PACKAGE_ACTION]) {
         case xPDOTransport::ACTION_INSTALL:
         case xPDOTransport::ACTION_UPGRADE:
-            $modx->addPackage('Tickets\\Model', $modelPath, null);
+            $modx->addPackage('tickets\\Model', $modelPath, null);
             $manager = $modx->getManager();
 
             // Remove old tables (only when the legacy table exists;
@@ -150,7 +150,7 @@ if ($transport->xpdo) {
                     "UPDATE {$resourceTable} SET class_key = 'MODX\Revolution\modDocument' WHERE class_key IN ('tickets\Model\Ticket', 'tickets\Model\TicketsSection')"
                 );
 
-                $modx->addPackage('Tickets\\Model', $modelPath, null);
+                $modx->addPackage('tickets\\Model', $modelPath, null);
                 $manager = $modx->getManager();
                 foreach (array(
                     'tickets\Model\TicketComment',
