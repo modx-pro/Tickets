@@ -29,6 +29,10 @@ if (is_string($modxBase) && $modxBase !== '') {
     if (is_file(MODX_CORE_PATH . 'vendor/autoload.php')) {
         require MODX_CORE_PATH . 'vendor/autoload.php';
     }
+    // MODX 2 core classes are not composer-autoloaded: modX itself
+    // must be required explicitly (its file registers the autoloader
+    // for the remaining core classes).
+    require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
 
     return;
 }
