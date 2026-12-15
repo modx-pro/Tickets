@@ -17,14 +17,23 @@ class TicketFileUploadCommentProcessor extends TicketFileUploadProcessor
         if (!$this->ticket = $this->modx->getObject('TicketComment', $tid)) {
             $this->ticket = $this->modx->newObject('TicketComment');
             $this->ticket->set('id', 0);
+        } elseif ($this->ticket->get('createdby') != $this->modx->user->id
+            && !$this->modx->user->isMember('Administrator')
+        ) {
+            return $this->modx->lexicon('access_denied');
         }
 
-        if ($source = $this->getProperty('source')) {
+        // Server-configured source only (see TicketFileUploadProcessor).
+        $sourceId = (int)$this->modx->getOption('tickets.source_default', null,
+            $this->modx->getOption('default_media_source'));
+        if ($sourceId) {
             /** @var modMediaSource $mediaSource */
-            $mediaSource = $this->modx->getObject('sources.modMediaSource', (int)$source);
-            $mediaSource->set('ctx', $this->modx->context->key);
-            if ($mediaSource->initialize()) {
-                $this->mediaSource = $mediaSource;
+            $mediaSource = $this->modx->getObject('sources.modMediaSource', $sourceId);
+            if ($mediaSource) {
+                $mediaSource->set('ctx', $this->modx->context->key);
+                if ($mediaSource->initialize()) {
+                    $this->mediaSource = $mediaSource;
+                }
             }
         }
 
@@ -32,7 +41,7 @@ class TicketFileUploadCommentProcessor extends TicketFileUploadProcessor
             return $this->modx->lexicon('ticket_err_source_initialize');
         }
 
-        $this->class = $this->getProperty('class', 'TicketComment');
+        $this->class = 'TicketComment';
 
         return true;
     }

@@ -1,5 +1,5 @@
 <div class="ticket-file[[+deleted]][[+new]]" data-id="[[+id]]">
-    <a href="[[+url]]" class="ticket-file-link" title="[[+file]]" target="_blank">
+    <a href="[[+url]]" class="ticket-file-link" title="[[+file:htmlent]]" target="_blank">
         <div class="ticket-file-image-wrapper">
             <img src="[[+thumb]]" class="ticket-file-image" alt="[[+description:htmlent]]"/>
         </div>
@@ -15,7 +15,7 @@
         <span class="ticket-file-size">[[+size]] Kb</span>
     </div>
     <div class="ticket-file-template">
-        <a href="[[+url]]" title="[[+name]]">
+        <a href="[[+url]]" title="[[+name:htmlent]]">
             <img src="[[+thumb]]" alt="[[+description:htmlent]]"/>
         </a>
     </div>

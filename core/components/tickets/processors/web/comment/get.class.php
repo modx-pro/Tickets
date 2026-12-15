@@ -8,6 +8,37 @@ class TicketCommentGetProcessor extends modObjectGetProcessor
 
 
     /**
+     * @return bool|string
+     */
+    public function initialize()
+    {
+        $result = parent::initialize();
+        if ($result !== true) {
+            return $result;
+        }
+
+        // Only the author (or a moderator) may fetch a comment through
+        // the processor directly; Tickets::getComment() applies the
+        // same rules on top. Deleted comments are moderator-only.
+        $moderator = $this->modx->hasPermission('comment_publish');
+        if ($this->object->get('deleted') && !$moderator) {
+            return $this->modx->lexicon('access_denied');
+        }
+        if (!$moderator) {
+            if ($this->modx->user->isAuthenticated($this->modx->context->key)) {
+                if ($this->object->get('createdby') != $this->modx->user->id) {
+                    return $this->modx->lexicon('access_denied');
+                }
+            } elseif (!isset($_SESSION['TicketComments']['ids'][$this->object->get('id')])) {
+                return $this->modx->lexicon('access_denied');
+            }
+        }
+
+        return true;
+    }
+
+
+    /**
      * @return array|string
      */
     public function cleanup()
@@ -15,6 +46,9 @@ class TicketCommentGetProcessor extends modObjectGetProcessor
         $comment = $this->object->toArray();
         $comment['text'] = html_entity_decode($comment['text']);
         $comment['raw'] = html_entity_decode($comment['raw']);
+        // The edit flow needs raw/email of the verified owner (see
+        // Tickets::getComment()); the IP is never needed on the web.
+        unset($comment['ip']);
 
         return $this->success('', $comment);
     }

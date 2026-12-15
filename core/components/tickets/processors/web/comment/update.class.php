@@ -18,11 +18,27 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
      */
     public function checkPermissions()
     {
-        $this->guest = (bool)$this->getProperty('allowGuest', false);
+        // Guest mode from server-side Tickets config only (see the
+        // create processor): authenticated users always need the
+        // comment_save permission.
+        $isGuestRequest = !$this->modx->user->isAuthenticated($this->modx->context->key);
+        $this->guest = $isGuestRequest && $this->configAllowsGuest();
 
         return !empty($this->permission) && !$this->guest
             ? $this->modx->hasPermission($this->permission)
             : true;
+    }
+
+
+    /**
+     * @return bool
+     */
+    private function configAllowsGuest()
+    {
+        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+
+        return $Tickets instanceof Tickets && !empty($Tickets->config['allowGuest']);
     }
 
 
@@ -38,15 +54,33 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
             array('name' => $this->getProperty('thread'), 'deleted' => 0, 'closed' => 0))
         ) {
             return $this->modx->lexicon('ticket_err_wrong_thread');
-        } elseif ($this->modx->user->isAuthenticated($this->modx->context->key) && $this->object->get('createdby') != $this->modx->user->id) {
-            return $this->modx->lexicon('ticket_comment_err_wrong_user');
-        } elseif (!$this->modx->user->isAuthenticated($this->modx->context->key)) {
-            if (!$this->getProperty('allowGuest') || !$this->getProperty('allowGuestEdit')) {
+        }
+
+        // Ownership checks are independent of the reply/time/state
+        // checks below: the previous elseif chain let the guest
+        // branch skip all of them.
+        $authenticated = $this->modx->user->isAuthenticated($this->modx->context->key);
+        if ($authenticated) {
+            if ($this->object->get('createdby') != $this->modx->user->id) {
+                return $this->modx->lexicon('ticket_comment_err_wrong_user');
+            }
+        } else {
+            /** @var Tickets $Tickets */
+            $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+                $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+            $configAllowsGuestEdit = $Tickets instanceof Tickets
+                && !empty($Tickets->config['allowGuest']) && !empty($Tickets->config['allowGuestEdit']);
+            if (!$configAllowsGuestEdit) {
                 return $this->modx->lexicon('ticket_comment_err_guest_edit');
+            } elseif (!isset($_SESSION['TicketComments']['ids'][$this->object->get('id')])) {
+                // Same ownership proof Tickets::getComment() requires:
+                // this session created the comment (IP alone is shared).
+                return $this->modx->lexicon('ticket_comment_err_wrong_user');
             } elseif ($this->object->get('ip') != $ip['ip']) {
                 return $this->modx->lexicon('ticket_comment_err_wrong_guest_ip');
             }
-        } elseif ($this->modx->getCount('TicketComment', array('parent' => $this->object->get('id')))) {
+        }
+        if ($this->modx->getCount('TicketComment', array('parent' => $this->object->get('id')))) {
             return $this->modx->lexicon('ticket_comment_err_has_replies');
         } elseif ($time >= $this->modx->getOption('tickets.comment_edit_time', null, 600)) {
             return $this->modx->lexicon('ticket_comment_err_no_time');
@@ -63,7 +97,7 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
             if (empty($value)) {
                 $value = $this->object->get($field);
             }
-            if ($field == 'email' && !preg_match('/.+@.+\..+/i', $value)) {
+            if ($field == 'email' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
                 $this->setProperty('email', '');
                 $this->addFieldError($field, $this->modx->lexicon('ticket_comment_err_email'));
             } else {

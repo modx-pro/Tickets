@@ -67,12 +67,23 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
         $text = $this->getProperty('text');
 
         /** @var Tickets $Tickets */
-        if ($Tickets = $this->modx->getService('Tickets')) {
-            $this->object->fromArray(array(
-                'text' => $Tickets->Jevix($text, 'Comment'),
-                'raw' => $text,
-            ));
+        $Tickets = $this->modx->getService('Tickets');
+        if (!($Tickets instanceof Tickets)) {
+            $this->modx->log(modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Tickets service in mgr TicketCommentCreateProcessor.');
+            return $this->modx->lexicon('tickets_err_unknown');
         }
+        if (!$this->modx->getObject('modSnippet', array('name' => 'Jevix'))) {
+            $this->modx->log(modX::LOG_LEVEL_ERROR, '[Tickets] Could not load Jevix snippet in mgr TicketCommentCreateProcessor.');
+            return $this->modx->lexicon('err_no_jevix');
+        }
+        $cleanText = $Tickets->Jevix($text, 'Comment');
+        if ($cleanText === false || trim($cleanText) === '') {
+            return $this->modx->lexicon('err_no_jevix');
+        }
+        $this->object->fromArray(array(
+            'text' => $cleanText,
+            'raw' => $text,
+        ));
 
         return parent::beforeSave();
     }

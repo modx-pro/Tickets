@@ -2,6 +2,7 @@
 
 class TicketSubscribeMultipleProcessor extends modProcessor
 {
+    public $permission = 'section_unsubscribe';
     /**
      * @return array|string
      */
@@ -9,6 +10,10 @@ class TicketSubscribeMultipleProcessor extends modProcessor
     {
         if (!$method = $this->getProperty('method', false)) {
             return $this->failure();
+        }
+        // Never dispatch arbitrary processor names from request input.
+        if (!in_array($method, array('unsubscribe'), true)) {
+            return $this->failure($this->modx->lexicon('access_denied'));
         }
         $ids = json_decode($this->getProperty('ids'), true);
         $parents = intval($this->getProperty('parents'));

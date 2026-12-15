@@ -117,8 +117,6 @@ $rows = $pdoFetch->run();
 if (!empty($returnIds)) {
     return $rows;
 }
-ini_set('error_reporting', -1);
-ini_set('display_errors', 1);
 // Processing rows
 $output = array();
 if (!empty($rows) && is_array($rows)) {
@@ -150,7 +148,7 @@ if (!empty($rows) && is_array($rows)) {
         } elseif ($row['rating'] < 0) {
             $row['rating_negative'] = 1;
         }
-        $row['rating_total'] = abs($row['rating_plus']) + abs($row['rating_minus']);
+        $row['rating_total'] = abs((int)$row['rating_plus']) + abs((int)$row['rating_minus']);
         // Handle rating
         if (isset($row['section.properties']['ratings']['days_ticket_vote'])) {
             if ($row['section.properties']['ratings']['days_ticket_vote'] !== '') {

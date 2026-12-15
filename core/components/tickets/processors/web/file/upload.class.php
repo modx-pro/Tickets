@@ -22,14 +22,24 @@ class TicketFileUploadProcessor extends modObjectProcessor
         if (!$this->ticket = $this->modx->getObject('Ticket', $tid)) {
             $this->ticket = $this->modx->newObject('Ticket');
             $this->ticket->set('id', 0);
+        } elseif ($this->ticket->get('createdby') != $this->modx->user->id
+            && !$this->modx->user->isMember('Administrator')
+        ) {
+            return $this->modx->lexicon('access_denied');
         }
 
-        if ($source = $this->getProperty('source')) {
+        // The media source is server-configured only; a request-supplied
+        // `source` must never select an arbitrary (e.g. web-accessible) source.
+        $sourceId = (int)$this->modx->getOption('tickets.source_default', null,
+            $this->modx->getOption('default_media_source'));
+        if ($sourceId) {
             /** @var modMediaSource $mediaSource */
-            $mediaSource = $this->modx->getObject('sources.modMediaSource', (int)$source);
-            $mediaSource->set('ctx', $this->modx->context->key);
-            if ($mediaSource->initialize()) {
-                $this->mediaSource = $mediaSource;
+            $mediaSource = $this->modx->getObject('sources.modMediaSource', $sourceId);
+            if ($mediaSource) {
+                $mediaSource->set('ctx', $this->modx->context->key);
+                if ($mediaSource->initialize()) {
+                    $this->mediaSource = $mediaSource;
+                }
             }
         }
 
@@ -37,7 +47,11 @@ class TicketFileUploadProcessor extends modObjectProcessor
             return $this->modx->lexicon('ticket_err_source_initialize');
         }
 
-        $this->class = $this->getProperty('class', 'Ticket');
+        $class = $this->getProperty('class', 'Ticket');
+        if (!in_array($class, array('Ticket', 'TicketComment'), true)) {
+            return $this->modx->lexicon('access_denied');
+        }
+        $this->class = $class;
 
         return true;
     }
@@ -50,6 +64,10 @@ class TicketFileUploadProcessor extends modObjectProcessor
         }
 
         $properties = $this->mediaSource->getPropertyList();
+        if (!empty($properties['maxUploadSize']) && $data['size'] > $properties['maxUploadSize']) {
+            @unlink($data['tmp_name']);
+            return $this->failure($this->modx->lexicon('ticket_err_file_size'));
+        }
         $tmp = explode('.', $data['name']);
         $extension = strtolower(end($tmp));
 
@@ -60,7 +78,10 @@ class TicketFileUploadProcessor extends modObjectProcessor
         if (!empty($properties['allowedFileTypes'])) {
             $allowed_extensions = array_map('trim', explode(',', strtolower($properties['allowedFileTypes'])));
         }
-        if (!empty($allowed_extensions) && !in_array($extension, $allowed_extensions)) {
+        // Fail closed: without an allowlist on the configured source
+        // only (safe) image extensions are accepted.
+        $effective_extensions = !empty($allowed_extensions) ? $allowed_extensions : $image_extensions;
+        if (empty($effective_extensions) || !in_array($extension, $effective_extensions)) {
             @unlink($data['tmp_name']);
             return $this->failure($this->modx->lexicon('ticket_err_file_ext'));
         } elseif (in_array($extension, $image_extensions)) {
@@ -156,24 +177,12 @@ class TicketFileUploadProcessor extends modObjectProcessor
     {
         $tf = tempnam(MODX_BASE_PATH, 'tkt_');
 
+        // Only real HTTP uploads are accepted here. Fetching local
+        // files or URLs based on a request property would allow
+        // reading arbitrary files (config, /etc/passwd) and SSRF.
         if (!empty($_FILES['file']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
-            $name = $_FILES['file']['name'];
+            $name = preg_replace('/[\x00-\x1F\x7F"\'<>`]/', '_', basename($_FILES['file']['name']));
             move_uploaded_file($_FILES['file']['tmp_name'], $tf);
-        } else {
-            $file = $this->getProperty('file');
-            if (!empty($file) && (strpos($file, '://') !== false || file_exists($file))) {
-                $tmp = explode('/', $file);
-                $name = end($tmp);
-                if ($stream = fopen($file, 'r')) {
-                    if ($res = fopen($tf, 'w')) {
-                        while (!feof($stream)) {
-                            fwrite($res, fread($stream, 8192));
-                        }
-                        fclose($res);
-                    }
-                    fclose($stream);
-                }
-            }
         }
 
         clearstatcache(true, $tf);

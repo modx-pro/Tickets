@@ -4,6 +4,7 @@ class TicketCommentsGetListProcessor extends modObjectGetListProcessor
 {
     public $objectType = 'TicketComment';
     public $classKey = 'TicketComment';
+    public $permission = 'comment_save';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'createdon';
     public $defaultSortDirection = 'DESC';

@@ -239,6 +239,7 @@ $_lang['ticket_file_description'] = 'Опис';
 $_lang['ticket_err_source_initialize'] = 'Не вдалося ініціалізувати медіаджерело.';
 $_lang['ticket_err_file_ns'] = 'Файл не вказано.';
 $_lang['ticket_err_file_ext'] = 'Невірне розширення файлу.';
+$_lang['ticket_err_file_size'] = 'Файл завеликий.';
 $_lang['ticket_err_file_save'] = 'Не вдалося зберегти файл.';
 $_lang['ticket_err_file_owner'] = 'Цей файл вам не належить.';
 $_lang['ticket_err_file_exists'] = 'Файл із таким ім’ям уже завантажено: [[+file]]';

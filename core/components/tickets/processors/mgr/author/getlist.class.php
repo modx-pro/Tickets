@@ -3,6 +3,7 @@
 class TicketAuthorGetListProcessor extends modObjectGetListProcessor
 {
     public $classKey = 'TicketAuthor';
+    public $permission = 'ticket_save';
     public $defaultSortField = 'rating';
     public $defaultSortDirection = 'DESC';
 

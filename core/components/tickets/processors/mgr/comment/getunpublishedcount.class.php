@@ -2,6 +2,7 @@
 
 class TicketCommentsGetUnpublishedCountProcessor extends modProcessor
 {
+    public $permission = 'comment_save';
     public $languageTopics = array('tickets:default');
 
     public function process()

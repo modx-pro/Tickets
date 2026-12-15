@@ -254,6 +254,7 @@ $_lang['ticket_file_description'] = 'Описание';
 $_lang['ticket_err_source_initialize'] = 'Не могу инициализировать хранилище файлов';
 $_lang['ticket_err_file_ns'] = 'Не могу обработать указанный файл';
 $_lang['ticket_err_file_ext'] = 'Неправильно расширение файла';
+$_lang['ticket_err_file_size'] = 'Файл слишком большой';
 $_lang['ticket_err_file_save'] = 'Не могу загрузить файл';
 $_lang['ticket_err_file_owner'] = 'Этот файл вам принадлежит не вам';
 $_lang['ticket_err_file_exists'] = 'Файл с таким именем или содержимым уже существует: "[[+file]]"';

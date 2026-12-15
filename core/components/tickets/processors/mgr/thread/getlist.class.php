@@ -4,6 +4,7 @@ class TicketThreadsGetListProcessor extends modObjectGetListProcessor
 {
     public $objectType = 'TicketThread';
     public $classKey = 'TicketThread';
+    public $permission = 'thread_close';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'createdon';
     public $defaultSortDirection = 'DESC';

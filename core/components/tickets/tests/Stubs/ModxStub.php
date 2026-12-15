@@ -21,6 +21,8 @@ class modX
     public $logs = array();
     public $request;
     public $service;
+    /** @var array|null null = allow everything (legacy default) */
+    public $permissionList = null;
 
     public function __construct()
     {
@@ -38,6 +40,7 @@ class modX
         };
         $this->user = new class {
             public $id = 0;
+            public $authenticated = false;
 
             public function get($key)
             {
@@ -46,12 +49,12 @@ class modX
 
             public function hasSessionContext($context)
             {
-                return false;
+                return $this->authenticated;
             }
 
             public function isAuthenticated($context)
             {
-                return false;
+                return $this->authenticated;
             }
         };
     }
@@ -107,7 +110,7 @@ class modX
 
     public function hasPermission($permission)
     {
-        return true;
+        return $this->permissionList === null || in_array($permission, $this->permissionList, true);
     }
 
     public function lexicon($key, $placeholders = array())

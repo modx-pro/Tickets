@@ -8,6 +8,8 @@ class Tickets
     public $pdoTools;
     public $initialized = array();
     public $authenticated = false;
+    /** @var array */
+    public $config = array();
     private $prepareCommentCustom = null;
     private $last_view = 0;
     private $first_unread_marked = array();
@@ -293,7 +295,17 @@ class Tickets
         foreach ($allowedFields as $field) {
             if (in_array($field, $allowedFields) && array_key_exists($field, $data)) {
                 $value = $data[$field];
-                if ($field !== 'content' && !in_array($field, $bypassFields)) {
+                if ($field === 'content' && empty($this->config['disable_jevix'])
+                    && !in_array($field, $bypassFields)
+                ) {
+                    // Never store unsanitized ticket content (stored-XSS
+                    // hardening; output filtering in Ticket::getContent()
+                    // remains as a second layer). Fail closed without Jevix.
+                    $value = $this->Jevix($value, 'Ticket');
+                    if ($value === false) {
+                        return $this->error($this->modx->lexicon('err_no_jevix'));
+                    }
+                } elseif ($field !== 'content' && !in_array($field, $bypassFields)) {
                     $value = $this->sanitizeString($value);
                 }
                 $fields[$field] = $value;
@@ -482,9 +494,13 @@ class Tickets
                 $properties[$k] = $this->modx->stripTags($v);
             }
         }
+        $cleanText = $this->Jevix($data['text'], 'Comment');
+        if ($cleanText === false) {
+            return $this->error($this->modx->lexicon('err_no_jevix'));
+        }
         // Create comment
         $comment = $this->modx->newObject('TicketComment', array(
-            'text' => $this->Jevix($data['text'], 'Comment'),
+            'text' => $cleanText,
             'createdon' => date('Y-m-d H:i:s'),
             'createdby' => $this->modx->user->id,
             'resource' => $this->config['resource'],
@@ -862,7 +878,9 @@ class Tickets
             return ' ';
         }
         if (!$snippet = $this->modx->getObject('modSnippet', array('name' => 'Jevix'))) {
-            return 'Could not load snippet Jevix';
+            // Fail closed: callers must not mistake an error string
+            // for sanitized output and save/display it as content.
+            return false;
         }
         // Loading parser if needed - it is for mgr context
         if (!is_object($this->modx->parser)) {
@@ -1696,6 +1714,10 @@ class Tickets
      */
     public function fileUploadComment($data, $class = 'TicketComment')
     {
+        if (!$this->authenticated || empty($this->config['allowFiles'])) {
+            return $this->error('ticket_err_access_denied');
+        }
+
         $data['source'] = $this->config['source'];
         $data['class'] = $class;
 

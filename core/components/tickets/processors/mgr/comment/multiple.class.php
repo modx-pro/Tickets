@@ -2,6 +2,7 @@
 
 class TicketCommentMultipleProcessor extends modProcessor
 {
+    public $permission = 'comment_save';
 
 
     /**
@@ -11,6 +12,10 @@ class TicketCommentMultipleProcessor extends modProcessor
     {
         if (!$method = $this->getProperty('method', false)) {
             return $this->failure();
+        }
+        // Never dispatch arbitrary processor names from request input.
+        if (!in_array($method, array('publish', 'unpublish', 'delete', 'undelete', 'remove'), true)) {
+            return $this->failure($this->modx->lexicon('access_denied'));
         }
         $ids = json_decode($this->getProperty('ids'), true);
         if (empty($ids)) {

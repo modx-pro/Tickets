@@ -20,7 +20,12 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
      */
     public function checkPermissions()
     {
-        $this->guest = (bool)$this->getProperty('allowGuest', false);
+        // Guest mode is decided by the server-side Tickets config
+        // (snippet properties of the initialized service), never by
+        // a request property: an authenticated user can never bypass
+        // the comment_save permission by sending allowGuest=1.
+        $isGuestRequest = !$this->modx->user->isAuthenticated($this->modx->context->key);
+        $this->guest = $isGuestRequest && $this->configAllowsGuest();
         $this->unsetProperty('allowGuest');
         $this->unsetProperty('allowGuestEdit');
         $this->unsetProperty('captcha');
@@ -28,6 +33,18 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
         return !empty($this->permission) && !$this->guest
             ? $this->modx->hasPermission($this->permission)
             : true;
+    }
+
+
+    /**
+     * @return bool
+     */
+    private function configAllowsGuest()
+    {
+        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+
+        return $Tickets instanceof Tickets && !empty($Tickets->config['allowGuest']);
     }
 
 
@@ -55,7 +72,7 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
             $value = $this->modx->stripTags(trim($this->getProperty($field)));
             if (empty($value)) {
                 $this->addFieldError($field, $this->modx->lexicon('field_required'));
-            } elseif ($field == 'email' && !preg_match('/.+@.+\..+/i', $value)) {
+            } elseif ($field == 'email' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
                 $this->setProperty('email', '');
                 $this->addFieldError($field, $this->modx->lexicon('ticket_comment_err_email'));
             } else {
@@ -94,6 +111,22 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
             }
             $date = $customDate;
         }
+
+        // Publication is decided server-side (autoPublish config of
+        // the initialized Tickets service, or the comment_publish
+        // permission for moderators). A direct connector call must
+        // not bypass moderation with published=1.
+        /** @var Tickets $Tickets */
+        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+        $autoPublish = $Tickets instanceof Tickets
+            ? !empty($this->guest ? $Tickets->config['autoPublishGuest'] : $Tickets->config['autoPublish'])
+            : false;
+        $published = ($autoPublish || $this->modx->hasPermission('comment_publish'))
+            ? (bool)$this->getProperty('published', true)
+            : false;
+        $this->setProperty('published', $published);
+        unset($this->properties['rating'], $this->properties['rating_plus'], $this->properties['rating_minus']);
 
         // Additional properties
         $properties = $this->getProperties();

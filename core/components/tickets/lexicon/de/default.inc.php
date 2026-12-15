@@ -241,6 +241,7 @@ $_lang['ticket_file_description'] = 'Beschreibung';
 $_lang['ticket_err_source_initialize'] = 'Die Medienquelle kann nicht initialisiert werden';
 $_lang['ticket_err_file_ns'] = 'Die angegebene Datei konnte nicht verarbeitet werden';
 $_lang['ticket_err_file_ext'] = 'Falsche Dateiendung';
+$_lang['ticket_err_file_size'] = 'Datei ist zu groß';
 $_lang['ticket_err_file_save'] = 'Die Datei konnte nicht hochgeladen werden';
 $_lang['ticket_err_file_owner'] = 'Diese Datei gehört nicht Ihnen';
 $_lang['ticket_err_file_exists'] = 'Es existiert bereits eine Datei gleichen Namens oder Inhalts: "[[+file]]"';
