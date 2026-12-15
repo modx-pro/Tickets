@@ -1,13 +1,39 @@
 <?php
 
-require_once MODX_CORE_PATH . 'model/modx/modprocessor.class.php';
-require_once MODX_CORE_PATH . 'model/modx/processors/resource/create.class.php';
+namespace Tickets\Processors\Mgr\Section;
 
-class TicketsSectionCreateProcessor extends modResourceCreateProcessor
+
+class Create extends \MODX\Revolution\Processors\Resource\Create
 {
     /** @var TicketsSection $object */
     public $object;
-    public $classKey = 'TicketsSection';
+    public $classKey = 'tickets\Model\TicketsSection';
+
+    /**
+     * MODX 3 resolves derivative resource processors by class_key
+     * ({ClassKey}CreateProcessor in the model namespace); pin the
+     * instance to this processor class instead.
+     */
+    public static function getInstance(\MODX\Revolution\modX $modx, $className, $properties = []): \MODX\Revolution\Processors\Model\CreateProcessor
+    {
+        return new static($modx, $properties);
+    }
+
+
+
+    /**
+     * MODX 3 Resource\Create builds the object from the class_key
+     * request property (default modDocument); pin ours so mgr
+     * forms that omit it still create a TicketsSection.
+     *
+     * @return bool|string
+     */
+    public function initialize()
+    {
+        $this->setDefaultProperties(array('class_key' => 'tickets\\Model\\TicketsSection'));
+
+        return parent::initialize();
+    }
 
 
     /**

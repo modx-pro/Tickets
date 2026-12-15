@@ -1,8 +1,12 @@
 <?php
 
-class TicketsSectionGetCatsProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Mgr\Section;
+
+use PDO;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
-    public $classKey = 'TicketsSection';
+    public $classKey = 'tickets\Model\TicketsSection';
     public $permission = 'ticket_save';
     public $defaultSortField = 'pagetitle';
     public $defaultSortDirection = 'ASC';
@@ -65,7 +69,8 @@ class TicketsSectionGetCatsProcessor extends modObjectGetListProcessor
         $c = $this->prepareQueryAfterCount($c);
 
         $sortClassKey = $this->getSortClassKey();
-        $sortKey = $this->modx->getSelectColumns($sortClassKey, $this->getProperty('sortAlias', $sortClassKey), '',
+        // Alias must be the short name, not the FQCN classKey.
+        $sortKey = $this->modx->getSelectColumns($sortClassKey, $this->getProperty('sortAlias', 'TicketsSection'), '',
             array($this->getProperty('sort')));
         if (empty($sortKey)) {
             $sortKey = $this->getProperty('sort');
@@ -88,11 +93,11 @@ class TicketsSectionGetCatsProcessor extends modObjectGetListProcessor
      *
      * @return xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
         $c->select('id,parent,pagetitle,context_key');
         $c->where(array(
-            'class_key' => 'TicketsSection',
+            'class_key' => 'tickets\Model\TicketsSection',
         ));
 
         if ($query = $this->getProperty('query')) {
@@ -147,7 +152,7 @@ class TicketsSectionGetCatsProcessor extends modObjectGetListProcessor
             unset($parents[count($parents) - 1]);
         }
         if (!empty($parents) && is_array($parents)) {
-            $q = $this->modx->newQuery('modResource', array('id:IN' => $parents));
+            $q = $this->modx->newQuery('MODX\Revolution\modResource', array('id:IN' => $parents));
             $q->select('id,pagetitle');
             if ($q->prepare() && $q->stmt->execute()) {
                 while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -165,4 +170,3 @@ class TicketsSectionGetCatsProcessor extends modObjectGetListProcessor
 
 }
 
-return 'TicketsSectionGetCatsProcessor';

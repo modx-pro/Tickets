@@ -1,19 +1,28 @@
 <?php
 
-/** @noinspection PhpIncludeInspection */
-require_once MODX_CORE_PATH . 'model/modx/modprocessor.class.php';
-/** @noinspection PhpIncludeInspection */
-require_once MODX_CORE_PATH . 'model/modx/processors/resource/update.class.php';
+namespace Tickets\Processors\Mgr\Ticket;
 
-class TicketUpdateProcessor extends modResourceUpdateProcessor
+
+class Update extends \MODX\Revolution\Processors\Resource\Update
 {
     /** @var Ticket $object */
     public $object;
-    public $classKey = 'Ticket';
+    public $classKey = 'tickets\Model\Ticket';
     public $permission = 'ticket_save';
     public $languageTopics = array('resource', 'tickets:default');
     private $_published = null;
     private $_sendEmails = false;
+
+    /**
+     * MODX 3 resolves derivative resource processors by class_key
+     * ({ClassKey}UpdateProcessor in the model namespace); pin the
+     * instance to this processor class instead.
+     */
+    public static function getInstance(\MODX\Revolution\modX $modx, $className, $properties = [])
+    {
+        return new static($modx, $properties);
+    }
+
 
 
     /**
@@ -29,7 +38,7 @@ class TicketUpdateProcessor extends modResourceUpdateProcessor
         if (!$this->modx->getCount($this->classKey, array(
                 'id' => $primaryKey,
                 'class_key' => $this->classKey,
-            )) && $res = $this->modx->getObject('modResource', array('id' => $primaryKey))
+            )) && $res = $this->modx->getObject('MODX\Revolution\modResource', array('id' => $primaryKey))
         ) {
             $res->set('class_key', $this->classKey);
             $res->save();
@@ -121,7 +130,7 @@ class TicketUpdateProcessor extends modResourceUpdateProcessor
             $this->setProperty('template', $template);
         }
         $this->setProperties(array(
-            'class_key' => 'Ticket',
+            'class_key' => 'tickets\Model\Ticket',
             'syncsite' => 0,
             'introtext' => $introtext,
         ));
@@ -158,7 +167,7 @@ class TicketUpdateProcessor extends modResourceUpdateProcessor
                 if ($section = $this->object->getOne('Section')) {
                     $ratings = $section->getProperties('ratings');
                     if (isset($ratings['min_ticket_create']) && $ratings['min_ticket_create'] !== '') {
-                        if ($profile = $this->modx->getObject('TicketAuthor', $this->object->get('createdby'))) {
+                        if ($profile = $this->modx->getObject('tickets\Model\TicketAuthor', $this->object->get('createdby'))) {
                             $min = (float)$ratings['min_ticket_create'];
                             $rating = $profile->get('rating');
                             if ($rating < $min) {
@@ -196,7 +205,7 @@ class TicketUpdateProcessor extends modResourceUpdateProcessor
     protected function sendTicketMails()
     {
         /** @var Tickets $Tickets */
-        if ($Tickets = $this->modx->getService('Tickets')) {
+        if ($Tickets = $this->modx->getService('tickets')) {
             $Tickets->config['tplTicketEmailBcc'] = 'tpl.Tickets.ticket.email.bcc';
             $Tickets->config['tplTicketEmailSubscription'] = 'tpl.Tickets.ticket.email.subscription';
             $Tickets->sendTicketMails($this->object->toArray());
@@ -239,9 +248,9 @@ class TicketUpdateProcessor extends modResourceUpdateProcessor
             if (!empty($sections) && !in_array($parentId, $sections)) {
                 return $this->modx->lexicon('ticket_err_wrong_parent');
             }
-            $this->parentResource = $this->modx->getObject('TicketsSection', $parentId);
+            $this->parentResource = $this->modx->getObject('tickets\Model\TicketsSection', $parentId);
             if ($this->parentResource) {
-                if ($this->parentResource->get('class_key') != 'TicketsSection') {
+                if ($this->parentResource->get('class_key') != 'tickets\Model\TicketsSection') {
                     $this->addFieldError('parent', $this->modx->lexicon('ticket_err_wrong_parent'));
                 } elseif (!$this->parentResource->checkPolicy(array('section_add_children' => true))) {
                     $this->addFieldError('parent', $this->modx->lexicon('ticket_err_wrong_parent'));
@@ -326,12 +335,12 @@ class TicketUpdateProcessor extends modResourceUpdateProcessor
      */
     public function processFiles()
     {
-        $q = $this->modx->newQuery('TicketFile');
-        $q->where(array('class' => 'Ticket'));
+        $q = $this->modx->newQuery('tickets\Model\TicketFile');
+        $q->where(array('class' => 'tickets\Model\Ticket'));
         $q->andCondition(array('parent' => $this->object->id, 'createdby' => $this->modx->user->id), null, 1);
         //$q->orCondition(array('parent' => $this->object->id), null, 1);
         $q->sortby('createdon', 'ASC');
-        $collection = $this->modx->getIterator('TicketFile', $q);
+        $collection = $this->modx->getIterator('tickets\Model\TicketFile', $q);
 
         $replace = array();
         $count = 0;

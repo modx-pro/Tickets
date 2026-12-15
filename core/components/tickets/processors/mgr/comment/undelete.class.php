@@ -1,11 +1,13 @@
 <?php
 
-class TicketCommentUndeleteProcessor extends modObjectUpdateProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class Undelete extends \MODX\Revolution\Processors\Model\UpdateProcessor
 {
     /** @var TicketComment $object */
     public $object;
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $languageTopics = array('tickets:default');
     public $beforeSaveEvent = 'OnBeforeCommentUndelete';
     public $afterSaveEvent = 'OnCommentUndelete';
@@ -66,4 +68,3 @@ class TicketCommentUndeleteProcessor extends modObjectUpdateProcessor
 
 }
 
-return 'TicketCommentUndeleteProcessor';

@@ -96,9 +96,11 @@ switch ($modx->event->name) {
 
         if ($authenticated) {
             /** @var \tickets\Model\TicketAuthor $profile */
-            if (!$profile = $modx->user->getOne('AuthorProfile')) {
+            // No AuthorProfile relation on modUser in the MODX 3
+            // metadata; TicketAuthor.id is the user id by design.
+            if (!$profile = $modx->getObject('tickets\Model\TicketAuthor', $modx->user->get('id'))) {
                 $profile = $modx->newObject('tickets\Model\TicketAuthor');
-                $modx->user->addOne($profile);
+                $profile->set('id', $modx->user->get('id'));
             }
             $profile->set('visitedon', time());
             $profile->save();
@@ -113,9 +115,9 @@ switch ($modx->event->name) {
 
     case 'OnUserSave':
         /** @var \MODX\Revolution\modUser $user */
-        if ($mode == 'new' && $user && !$user->getOne('AuthorProfile')) {
+        if ($mode == 'new' && $user && !$modx->getObject('tickets\Model\TicketAuthor', $user->get('id'))) {
             $profile = $modx->newObject('tickets\Model\TicketAuthor');
-            $user->addOne($profile);
+            $profile->set('id', $user->get('id'));
             $profile->save();
         }
         break;

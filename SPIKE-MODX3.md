@@ -302,3 +302,44 @@ cron/action bootstraps.
 
 Remaining for the spike: mgr processors (35), mgr controllers +
 ExtJS, cron bootstraps, Fenom chunk pass, connector.php.
+
+## Increment 6 (mgr processors) — status
+
+- All 35 mgr processors ported to `Tickets\Processors\Mgr\*` on
+  MODX 3 Model/Resource bases (`tickets\Model\*` FQCNs,
+  `logManagerAction` unchanged). `multiple` dispatchers (comment,
+  ticket, thread, subscribe) dispatch through an FQCN map with an
+  explicit mgr-session guard (the `mgr/` string guard in
+  `Tickets::runProcessor` does not match FQCN actions).
+- **Derivative resource processor resolution**: MODX 3
+  `Resource\Create::getInstance()` / `Resource\Update::getInstance()`
+  rewrite the processor class to `{class_key}CreateProcessor` /
+  `{class_key}UpdateProcessor` in the model namespace when the
+  resource has a derivative class_key. Our processors live in
+  `Tickets\Processors\Mgr\*`, so Ticket/Section Create+Update pin
+  the instance via a `getInstance()` override returning
+  `new static(...)`. Without it, mgr ticket/section updates
+  silently ran the core processors (and fatally TypeError'd on a
+  null `class_key` in `checkActionPermission()`).
+- **class_key from the form**: MODX 3 Resource processors read the
+  resource class from the `class_key` request property. The
+  Create processors pin it via `setDefaultProperties()`; Update
+  forms must still submit `class_key` (core mgr forms do — the
+  future Tickets mgr controllers must include it too).
+- **AuthorProfile relation**: there is no `modUser` →
+  `TicketAuthor` composite in the MODX 3 metadata (increment 2
+  note). `TicketAuthor.id` is the user id by design, so the
+  rebuild processor and the plugin now look profiles up directly
+  by id instead of `getOne('AuthorProfile')` / `addOne()`.
+  `cron/rebuild_rating.php` still uses the relation (cron
+  increment pending).
+- CI adds `_build/ci-smoke-modx3-mgr.php`: runs every mgr
+  processor by FQCN in the mgr context (section/ticket
+  create-update-publish-delete cycles, comment CRUD + multiple,
+  thread close/open/delete/remove cascade, author getlist +
+  rebuild, subscribe getlist/unsubscribe/multiple), asserting DB
+  state. `MODX 3 spike` and `Tests` jobs are green
+  (`SMOKE3_MGR_OK`).
+
+Remaining for the spike: mgr controllers + ExtJS + connector,
+cron bootstraps, Fenom chunk pass.

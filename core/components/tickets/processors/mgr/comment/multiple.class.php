@@ -1,6 +1,8 @@
 <?php
 
-class TicketCommentMultipleProcessor extends modProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class Multiple extends \MODX\Revolution\Processors\Processor
 {
 
 
@@ -13,7 +15,14 @@ class TicketCommentMultipleProcessor extends modProcessor
             return $this->failure();
         }
         // Never dispatch arbitrary processor names from request input.
-        if (!in_array($method, array('publish', 'unpublish', 'delete', 'undelete', 'remove'), true)) {
+        $dispatch = array(
+            'publish' => 'Tickets\\Processors\\Mgr\\Comment\\Publish',
+            'unpublish' => 'Tickets\\Processors\\Mgr\\Comment\\Unpublish',
+            'delete' => 'Tickets\\Processors\\Mgr\\Comment\\Delete',
+            'undelete' => 'Tickets\\Processors\\Mgr\\Comment\\Undelete',
+            'remove' => 'Tickets\\Processors\\Mgr\\Comment\\Remove',
+        );
+        if (!isset($dispatch[$method]) || !$this->modx->user->hasSessionContext('mgr')) {
             return $this->failure($this->modx->lexicon('access_denied'));
         }
         $ids = json_decode($this->getProperty('ids'), true);
@@ -21,12 +30,15 @@ class TicketCommentMultipleProcessor extends modProcessor
             return $this->success();
         }
 
-        /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('Tickets');
+        /** @var \Tickets\Tickets $Tickets */
+        $Tickets = $this->modx->getService('tickets');
+        if (!($Tickets instanceof \Tickets\Tickets)) {
+            return $this->failure($this->modx->lexicon('tickets_err_unknown'));
+        }
 
         foreach ($ids as $id) {
-            /** @var modProcessorResponse $response */
-            $response = $Tickets->runProcessor('mgr/comment/' . $method, array('id' => $id));
+            /** @var \MODX\Revolution\Processors\ProcessorResponse $response */
+            $response = $Tickets->runProcessor($dispatch[$method], array('id' => $id));
             if ($response->isError()) {
                 return $response->getResponse();
             }
@@ -37,4 +49,3 @@ class TicketCommentMultipleProcessor extends modProcessor
 
 }
 
-return 'TicketCommentMultipleProcessor';

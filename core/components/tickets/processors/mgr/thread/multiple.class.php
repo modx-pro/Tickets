@@ -1,6 +1,8 @@
 <?php
 
-class TicketThreadMultipleProcessor extends modProcessor
+namespace Tickets\Processors\Mgr\Thread;
+
+class Multiple extends \MODX\Revolution\Processors\Processor
 {
 
 
@@ -13,7 +15,14 @@ class TicketThreadMultipleProcessor extends modProcessor
             return $this->failure();
         }
         // Never dispatch arbitrary processor names from request input.
-        if (!in_array($method, array('close', 'open', 'delete', 'undelete', 'remove'), true)) {
+        $dispatch = array(
+            'close' => 'Tickets\\Processors\\Mgr\\Thread\\Close',
+            'open' => 'Tickets\\Processors\\Mgr\\Thread\\Open',
+            'delete' => 'Tickets\\Processors\\Mgr\\Thread\\Delete',
+            'undelete' => 'Tickets\\Processors\\Mgr\\Thread\\Undelete',
+            'remove' => 'Tickets\\Processors\\Mgr\\Thread\\Remove',
+        );
+        if (!isset($dispatch[$method]) || !$this->modx->user->hasSessionContext('mgr')) {
             return $this->failure($this->modx->lexicon('access_denied'));
         }
         $ids = json_decode($this->getProperty('ids'), true);
@@ -21,12 +30,15 @@ class TicketThreadMultipleProcessor extends modProcessor
             return $this->success();
         }
 
-        /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('Tickets');
+        /** @var \Tickets\Tickets $Tickets */
+        $Tickets = $this->modx->getService('tickets');
+        if (!($Tickets instanceof \Tickets\Tickets)) {
+            return $this->failure($this->modx->lexicon('tickets_err_unknown'));
+        }
 
         foreach ($ids as $id) {
-            /** @var modProcessorResponse $response */
-            $response = $Tickets->runProcessor('mgr/thread/' . $method, array('id' => $id));
+            /** @var \MODX\Revolution\Processors\ProcessorResponse $response */
+            $response = $Tickets->runProcessor($dispatch[$method], array('id' => $id));
             if ($response->isError()) {
                 return $response->getResponse();
             }
@@ -37,4 +49,3 @@ class TicketThreadMultipleProcessor extends modProcessor
 
 }
 
-return 'TicketThreadMultipleProcessor';

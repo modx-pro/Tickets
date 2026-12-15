@@ -1,6 +1,8 @@
 <?php
 
-class TicketAuthorRebuildProcessor extends modProcessor
+namespace Tickets\Processors\Mgr\Author;
+
+class Rebuild extends \MODX\Revolution\Processors\Processor
 {
     public $permission = 'edit_user';
 
@@ -17,19 +19,22 @@ class TicketAuthorRebuildProcessor extends modProcessor
         }
 
         $start = $this->getProperty('start', 0);
-        $c = $this->modx->newQuery('modUser');
+        $c = $this->modx->newQuery('MODX\Revolution\modUser');
         if ($start == 0) {
             $this->cleanTables();
         } else {
             $c->limit(1000000, $start);
         }
-        $users = $this->modx->getIterator('modUser', $c);
+        $users = $this->modx->getIterator('MODX\Revolution\modUser', $c);
         /** @var modUser $user */
         foreach ($users as $user) {
-            /** @var TicketAuthor $profile */
-            if (!$profile = $user->getOne('AuthorProfile')) {
-                $profile = $this->modx->newObject('TicketAuthor');
-                $user->addOne($profile);
+            /** @var \tickets\Model\TicketAuthor $profile */
+            // No AuthorProfile relation on modUser in the MODX 3
+            // metadata; TicketAuthor.id is the user id by design.
+            if (!$profile = $this->modx->getObject('tickets\Model\TicketAuthor', $user->get('id'))) {
+                $profile = $this->modx->newObject('tickets\Model\TicketAuthor');
+                $profile->set('id', $user->get('id'));
+                $profile->save();
             }
             $profile->refreshActions(false);
             $start++;
@@ -50,7 +55,7 @@ class TicketAuthorRebuildProcessor extends modProcessor
     public function cleanup($processed = 0)
     {
         return $this->success('', array(
-            'total' => $this->modx->getCount('modUser'),
+            'total' => $this->modx->getCount('MODX\Revolution\modUser'),
             'processed' => $processed,
         ));
     }
@@ -61,7 +66,7 @@ class TicketAuthorRebuildProcessor extends modProcessor
      */
     protected function cleanTables()
     {
-        $c = $this->modx->newQuery('TicketAuthor');
+        $c = $this->modx->newQuery('tickets\Model\TicketAuthor');
         $c->command('UPDATE');
         $c->set(array(
             'tickets' => 0,
@@ -79,10 +84,9 @@ class TicketAuthorRebuildProcessor extends modProcessor
         $c->prepare();
         $c->stmt->execute();
 
-        $this->modx->removeCollection('TicketAuthorAction', array());
+        $this->modx->removeCollection('tickets\Model\TicketAuthorAction', array());
     }
 
 
 }
 
-return 'TicketAuthorRebuildProcessor';

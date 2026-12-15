@@ -1,9 +1,11 @@
 <?php
 
-class TicketCommentsGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $permission = 'comment_save';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'createdon';
@@ -15,11 +17,11 @@ class TicketCommentsGetListProcessor extends modObjectGetListProcessor
      *
      * @return xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
         /* Get all comments by section */
         if ($section = (int)$this->getProperty('section')) {
-            if ($section = $this->modx->getObject('modResource', $section)) {
+            if ($section = $this->modx->getObject('MODX\Revolution\modResource', $section)) {
                 $parents = $this->modx->getChildIds($section->get('id'), 1,
                     array('context' => $section->get('context_key')));
                 if (empty($parents)) {
@@ -79,11 +81,11 @@ class TicketCommentsGetListProcessor extends modObjectGetListProcessor
             }
         }
 
-        $c->leftJoin('TicketThread', 'Thread');
-        $c->leftJoin('modUser', 'User');
-        $c->leftJoin('modUserProfile', 'UserProfile');
-        $c->leftJoin('modResource', 'Resource', 'Thread.resource = Resource.id');
-        $c->select($this->modx->getSelectColumns('TicketComment', 'TicketComment'));
+        $c->leftJoin('tickets\Model\TicketThread', 'Thread');
+        $c->leftJoin('MODX\Revolution\modUser', 'User');
+        $c->leftJoin('MODX\Revolution\modUserProfile', 'UserProfile');
+        $c->leftJoin('MODX\Revolution\modResource', 'Resource', 'Thread.resource = Resource.id');
+        $c->select($this->modx->getSelectColumns('tickets\Model\TicketComment', 'TicketComment'));
         $c->select(array(
             'Thread.resource',
             'Thread.properties',
@@ -104,7 +106,7 @@ class TicketCommentsGetListProcessor extends modObjectGetListProcessor
      *
      * @return array
      */
-    public function prepareRow(xPDOObject $object)
+    public function prepareRow(\xPDO\Om\xPDOObject $object)
     {
         $array = parent::prepareRow($object);
 
@@ -229,4 +231,3 @@ class TicketCommentsGetListProcessor extends modObjectGetListProcessor
 
 }
 
-return 'TicketCommentsGetListProcessor';

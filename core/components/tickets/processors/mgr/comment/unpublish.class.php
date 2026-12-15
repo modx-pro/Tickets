@@ -1,11 +1,13 @@
 <?php
 
-class TicketCommentUnpublishProcessor extends modObjectUpdateProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class Unpublish extends \MODX\Revolution\Processors\Model\UpdateProcessor
 {
     /** @var TicketComment $object */
     public $object;
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $languageTopics = array('tickets:default');
     public $beforeSaveEvent = 'OnBeforeCommentUnpublish';
     public $afterSaveEvent = 'OnCommentUnpublish';
@@ -65,7 +67,7 @@ class TicketCommentUnpublishProcessor extends modObjectUpdateProcessor
         /** @var TicketThread $thread */
         if ($thread = $this->object->getOne('Thread')) {
             /** @var Tickets $Tickets */
-            if ($Tickets = $this->modx->getService('Tickets')) {
+            if ($Tickets = $this->modx->getService('tickets')) {
                 $Tickets->config = $thread->get('properties');
                 $Tickets->sendCommentMails($this->object->toArray());
             }
@@ -84,4 +86,3 @@ class TicketCommentUnpublishProcessor extends modObjectUpdateProcessor
 
 }
 
-return 'TicketCommentUnpublishProcessor';

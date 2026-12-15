@@ -1,11 +1,13 @@
 <?php
 
-class TicketThreadRemoveProcessor extends modObjectRemoveProcessor
+namespace Tickets\Processors\Mgr\Thread;
+
+class Remove extends \MODX\Revolution\Processors\Model\RemoveProcessor
 {
     /** @var TicketThread $object */
     public $object;
     public $checkRemovePermission = true;
-    public $classKey = 'TicketThread';
+    public $classKey = 'tickets\Model\TicketThread';
     public $objectType = 'TicketThread';
     public $languageTopics = array('tickets');
     public $beforeRemoveEvent = 'OnBeforeTicketThreadRemove';
@@ -18,7 +20,7 @@ class TicketThreadRemoveProcessor extends modObjectRemoveProcessor
      */
     public function beforeRemove()
     {
-        $comments = $this->modx->getIterator('TicketComment', array('thread' => $this->object->get('id')));
+        $comments = $this->modx->getIterator('tickets\Model\TicketComment', array('thread' => $this->object->get('id')));
         /** @var TicketComment $comment */
         foreach ($comments as $comment) {
             $comment->remove();
@@ -43,8 +45,7 @@ class TicketThreadRemoveProcessor extends modObjectRemoveProcessor
      */
     public function afterRemove()
     {
-        if ($Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/')) {
+        if ($Tickets = $this->modx->getService('tickets')) {
             $Tickets->bumpLatestCacheVersion();
         }
 
@@ -53,4 +54,3 @@ class TicketThreadRemoveProcessor extends modObjectRemoveProcessor
 
 }
 
-return 'TicketThreadRemoveProcessor';

@@ -1,8 +1,10 @@
 <?php
 
-class TicketGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Mgr\Ticket;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
-    public $classKey = 'Ticket';
+    public $classKey = 'tickets\Model\Ticket';
     public $permission = 'ticket_save';
     public $defaultSortField = 'id';
     public $defaultSortDirection = 'DESC';
@@ -13,26 +15,26 @@ class TicketGetListProcessor extends modObjectGetListProcessor
      *
      * @return xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
-        $c->leftJoin('modUser', 'CreatedBy');
-        $c->leftJoin('modUserProfile', 'UserProfile', 'UserProfile.internalKey = Ticket.createdby');
-        $c->leftJoin('TicketThread', 'Thread', 'Thread.resource = Ticket.id');
-        $c->select($this->modx->getSelectColumns('Ticket', 'Ticket'));
+        $c->leftJoin('MODX\Revolution\modUser', 'CreatedBy');
+        $c->leftJoin('MODX\Revolution\modUserProfile', 'UserProfile', 'UserProfile.internalKey = Ticket.createdby');
+        $c->leftJoin('tickets\Model\TicketThread', 'Thread', 'Thread.resource = Ticket.id');
+        $c->select($this->modx->getSelectColumns('tickets\Model\Ticket', 'Ticket'));
         $c->select(array(
             'username' => 'CreatedBy.username',
             'author' => 'UserProfile.fullname',
             'comments' => 'Thread.comments',
         ));
         $c->where(array(
-            'class_key' => 'Ticket',
+            'class_key' => 'tickets\Model\Ticket',
         ));
         if ($parent = $this->getProperty('parent', 0)) {
             $c->where(array(
                 'parent' => $this->getProperty('parent'),
             ));
         } else {
-            $c->leftJoin('modResource', 'Parent');
+            $c->leftJoin('MODX\Revolution\modResource', 'Parent');
             $c->select(array(
                 'section_id' => 'Parent.id',
                 'section' => 'Parent.pagetitle',
@@ -57,7 +59,7 @@ class TicketGetListProcessor extends modObjectGetListProcessor
      *
      * @return array
      */
-    public function prepareRow(xPDOObject $object)
+    public function prepareRow(\xPDO\Om\xPDOObject $object)
     {
         $array = parent::prepareRow($object);
 
@@ -161,4 +163,3 @@ class TicketGetListProcessor extends modObjectGetListProcessor
 
 }
 
-return 'TicketGetListProcessor';

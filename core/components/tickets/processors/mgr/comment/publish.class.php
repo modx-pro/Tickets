@@ -1,11 +1,13 @@
 <?php
 
-class TicketCommentPublishProcessor extends modObjectUpdateProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class Publish extends \MODX\Revolution\Processors\Model\UpdateProcessor
 {
     /** @var TicketComment $object */
     public $object;
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $languageTopics = array('tickets:default');
     public $beforeSaveEvent = 'OnBeforeCommentPublish';
     public $afterSaveEvent = 'OnCommentPublish';
@@ -31,6 +33,9 @@ class TicketCommentPublishProcessor extends modObjectUpdateProcessor
     {
         $this->object->set('published', 1);
         $properties = $this->object->get('properties');
+        if (!is_array($properties)) {
+            $properties = array();
+        }
         if (array_key_exists('was_published', $properties)) {
             unset($properties['was_published']);
             $this->object->set('properties', $properties);
@@ -71,7 +76,7 @@ class TicketCommentPublishProcessor extends modObjectUpdateProcessor
         /** @var TicketThread $thread */
         if ($thread = $this->object->getOne('Thread')) {
             /** @var Tickets $Tickets */
-            if ($Tickets = $this->modx->getService('Tickets')) {
+            if ($Tickets = $this->modx->getService('tickets')) {
                 $Tickets->config = $thread->get('properties');
                 $Tickets->sendCommentMails($this->object->toArray());
             }
@@ -90,4 +95,3 @@ class TicketCommentPublishProcessor extends modObjectUpdateProcessor
 
 }
 
-return 'TicketCommentPublishProcessor';
