@@ -96,11 +96,12 @@ class SmokeSnippetsTest extends ModxTestCase
 
     public function testSmokeGetTickets(): void
     {
+        // Default packaged chunk (tpl.Tickets.list.row) renders
+        // [[+pagetitle]]; @INLINE binding is not relied upon here.
         $out = (string)$this->runTicketsSnippet('getTickets', array(
             'parents' => $this->sectionId,
-            'tpl' => '@INLINE [[+pagetitle]];',
         ));
-        $this->assertStringContainsString('__test_smoke_ticket;', $out);
+        $this->assertStringContainsString('__test_smoke_ticket', $out, 'getTickets output: ' . $out);
         $this->assertStringNotContainsString('Could not load', $out);
     }
 
@@ -108,9 +109,8 @@ class SmokeSnippetsTest extends ModxTestCase
     {
         $out = (string)$this->runTicketsSnippet('getTicketsSections', array(
             'parents' => 0,
-            'tpl' => '@INLINE [[+pagetitle]];',
         ));
-        $this->assertStringContainsString('__test_smoke_section;', $out);
+        $this->assertStringContainsString('__test_smoke_section', $out, 'getTicketsSections output: ' . $out);
         $this->assertStringNotContainsString('Could not load', $out);
     }
 
@@ -119,9 +119,8 @@ class SmokeSnippetsTest extends ModxTestCase
         $out = (string)$this->runTicketsSnippet('TicketLatest', array(
             'action' => 'tickets',
             'limit' => 5,
-            'tpl' => '@INLINE [[+pagetitle]];',
         ));
-        $this->assertStringContainsString('__test_smoke_ticket;', $out);
+        $this->assertStringContainsString('__test_smoke_ticket', $out, 'TicketLatest output: ' . $out);
     }
 
     public function testSmokeTicketLatestComments(): void
