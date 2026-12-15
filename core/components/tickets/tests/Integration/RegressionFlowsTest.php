@@ -378,6 +378,11 @@ class RegressionFlowsTest extends ModxTestCase
             return $comment;
         };
         $makeComment('NewCommentsVisible', 1, 0);
+        // Distinct raw marker on the visible comment: getNewComments
+        // must not select/expose raw (#255).
+        $visible = self::$modx->getObject('TicketComment', array('raw' => 'NewCommentsVisible'));
+        $visible->set('raw', 'NewCommentsRawSecret');
+        $visible->save();
         $makeComment('NewCommentsDeleted', 1, 1);
         $makeComment('NewCommentsUnpublished', 0, 0);
 
@@ -397,8 +402,9 @@ class RegressionFlowsTest extends ModxTestCase
         $this->assertFalse($result['data']['has_more']);
         $this->assertCount(1, $result['data']['comments'], 'Only the published non-deleted comment must be returned');
         $only = reset($result['data']['comments']);
-        $this->assertArrayNotHasKey('raw', $only);
-        $this->assertEquals(1, $only['published']);
+        $this->assertIsString($only);
+        $this->assertStringContainsString('NewCommentsVisible', $only);
+        $this->assertStringNotContainsString('NewCommentsRawSecret', $only);
 
         $second = $service->getNewComments('resource-' . $this->ticketId);
         $this->assertTrue($second['success'], json_encode($second));
