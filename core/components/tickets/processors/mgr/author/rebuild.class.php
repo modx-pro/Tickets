@@ -2,6 +2,7 @@
 
 class TicketAuthorRebuildProcessor extends modProcessor
 {
+    public $permission = 'edit_user';
 
 
     /**

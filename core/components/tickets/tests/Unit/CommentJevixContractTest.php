@@ -31,8 +31,11 @@ class CommentTestTickets extends \Tickets
     {
         $this->modx = &$modx;
         $this->config = array_merge(array(
-            'allowGuest' => false,
-            'allowGuestEdit' => false,
+            // Simulate a snippet-configured guest-commenting site:
+            // processors take allowGuest/autoPublish from this config,
+            // never from request properties (#233).
+            'allowGuest' => true,
+            'allowGuestEdit' => true,
             'autoPublish' => false,
             'autoPublishGuest' => false,
             'enableCaptcha' => false,
@@ -98,6 +101,7 @@ class CommentJevixContractTest extends TestCase
     {
         parent::setUp();
 
+        $_SESSION = array();
         $this->modx = new modX();
         $this->tickets = new CommentTestTickets($this->modx);
         $this->modx->service = $this->tickets;
@@ -129,12 +133,15 @@ class CommentJevixContractTest extends TestCase
 
         if ($class === 'TicketCommentUpdateProcessor') {
             $processor->object->values = array(
+                'id' => 1,
                 'createdby' => 0,
                 'createdon' => date('Y-m-d H:i:s'),
                 'deleted' => false,
                 'ip' => '127.0.0.1',
                 'published' => true,
             );
+            // Guest ownership proof: this session created comment #1.
+            $_SESSION['TicketComments']['ids'][1] = 1;
         }
 
         return $processor;
@@ -195,6 +202,45 @@ class CommentJevixContractTest extends TestCase
         $this->assertSame($this->raw, $this->tickets->capturedData['text']);
         $this->assertArrayNotHasKey('raw', $this->tickets->capturedData);
         $this->assertSame(0, $this->tickets->jevixCalls, 'saveComment must not sanitize before the processor');
+    }
+
+    public function testAuthenticatedUserCannotBypassPermissionWithAllowGuestFlag(): void
+    {
+        $this->modx->user->id = 5;
+        $this->modx->user->authenticated = true;
+        $this->modx->permissionList = array(); // no comment_save
+        $this->processorProperties['allowGuest'] = 1;
+        $this->processorProperties['published'] = 1;
+
+        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+
+        $this->assertFalse($processor->process());
+        $this->assertSame(0, $processor->object->saveCalls);
+    }
+
+    public function testPublishedForcedOffWithoutAutoPublishOrPublishPermission(): void
+    {
+        $this->modx->permissionList = array('comment_save'); // no comment_publish
+        $this->tickets = new CommentTestTickets($this->modx, array(
+            'allowGuest' => true,
+            'autoPublishGuest' => false,
+        ));
+        $this->modx->service = $this->tickets;
+        $this->processorProperties['published'] = 1;
+
+        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+
+        $this->assertTrue($processor->process());
+        $this->assertFalse($processor->object->savedValues['published']);
+    }
+
+    public function testGuestEditRequiresSessionOwnership(): void
+    {
+        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+        unset($_SESSION['TicketComments']);
+
+        $this->assertSame('ticket_comment_err_wrong_user', $processor->process());
+        $this->assertSame(0, $processor->object->saveCalls);
     }
 
     /**

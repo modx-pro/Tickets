@@ -4,6 +4,7 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
 {
     public $objectType = 'modUser';
     public $classKey = 'modUser';
+    public $permission = 'section_unsubscribe';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'modUser.id';
     public $defaultSortDirection = 'DESC';

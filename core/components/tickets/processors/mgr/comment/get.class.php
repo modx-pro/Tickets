@@ -5,6 +5,7 @@ class TicketCommentGetProcessor extends modObjectGetProcessor
     public $objectType = 'TicketComment';
     public $classKey = 'TicketComment';
     public $languageTopics = array('tickets:default');
+    public $permission = 'comment_save';
 
 
     /**

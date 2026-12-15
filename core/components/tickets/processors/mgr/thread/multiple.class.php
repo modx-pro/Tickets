@@ -2,6 +2,7 @@
 
 class TicketThreadMultipleProcessor extends modProcessor
 {
+    public $permission = 'thread_close';
 
 
     /**
@@ -11,6 +12,10 @@ class TicketThreadMultipleProcessor extends modProcessor
     {
         if (!$method = $this->getProperty('method', false)) {
             return $this->failure();
+        }
+        // Never dispatch arbitrary processor names from request input.
+        if (!in_array($method, array('close', 'open', 'delete', 'undelete', 'remove'), true)) {
+            return $this->failure($this->modx->lexicon('access_denied'));
         }
         $ids = json_decode($this->getProperty('ids'), true);
         if (empty($ids)) {

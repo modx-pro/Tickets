@@ -4,6 +4,7 @@ class TicketThreadGetProcessor extends modObjectGetProcessor
 {
     public $objectType = 'TicketThread';
     public $classKey = 'TicketThread';
+    public $permission = 'thread_close';
     public $languageTopics = array('tickets:default');
     /** @var TicketThread */
     public $object;

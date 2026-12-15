@@ -203,6 +203,9 @@ class Ticket extends modResource
 
         if (empty($properties['disable_jevix'])) {
             $content = $this->Jevix($content, false);
+            if ($content === false) {
+                $content = '';
+            }
         }
         if (empty($properties['process_tags'])) {
             $content = str_replace(
@@ -232,7 +235,9 @@ class Ticket extends modResource
             return $Tickets->Jevix($text, 'Ticket', $replaceTags);
         }
 
-        return 'Error on loading class "Tickets".';
+        // Fail closed (see Tickets::Jevix): never return an error
+        // string that callers could save/display as content.
+        return false;
     }
 
 

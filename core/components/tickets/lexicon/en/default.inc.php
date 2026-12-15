@@ -254,6 +254,7 @@ $_lang['ticket_file_description'] = 'Description';
 $_lang['ticket_err_source_initialize'] = 'Could not initialize media source';
 $_lang['ticket_err_file_ns'] = 'Could not process specified file';
 $_lang['ticket_err_file_ext'] = 'Wrong file extension';
+$_lang['ticket_err_file_size'] = 'File is too large';
 $_lang['ticket_err_file_save'] = 'Could not upload file';
 $_lang['ticket_err_file_owner'] = 'This file not belongs to you';
 $_lang['ticket_err_file_exists'] = 'File with the same name or content is already exists: "[[+file]]"';
