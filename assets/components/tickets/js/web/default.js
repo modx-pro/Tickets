@@ -1,302 +1,461 @@
+/**
+ * Front-end controller for Tickets (vanilla JS, no jQuery — #258).
+ *
+ * Public surface kept compatible: Tickets.initialize/ticket/comment/
+ * author/forms/utils/Message/Vote/Star/threadId/tpanel and the
+ * documented custom events (also re-dispatched through jQuery when
+ * the host page happens to load it).
+ */
 var Tickets = {
-    initialize: function () {
-        if (typeof window['prettyPrint'] != 'function') {
-            $.getScript(TicketsConfig.jsUrl + 'lib/prettify/prettify.js', function () {
-                prettyPrint();
+
+    // --- small DOM/http helpers -------------------------------------
+
+    _qs: function (selector, context) {
+        return (context || document).querySelector(selector);
+    },
+
+    _qsa: function (selector, context) {
+        return Array.prototype.slice.call((context || document).querySelectorAll(selector));
+    },
+
+    _on: function (types, selector, handler) {
+        types.split(' ').forEach(function (type) {
+            document.addEventListener(type, function (event) {
+                var target = event.target && event.target.closest ? event.target.closest(selector) : null;
+                if (target) {
+                    handler.call(target, event);
+                }
             });
-            $('<link/>', {
-                rel: 'stylesheet',
-                type: 'text/css',
-                href: TicketsConfig.jsUrl + 'lib/prettify/prettify.css'
-            }).appendTo('head');
+        });
+    },
+
+    _trigger: function (name, args) {
+        if (window.jQuery) {
+            window.jQuery(document).trigger(name, args);
         }
-        if (typeof window['Sortable'] != 'function') {
-            document.write('<script src="' + TicketsConfig.jsUrl + 'lib/sortable/Sortable.min.js"><\/script>');
-            document.write('<script src="' + TicketsConfig.jsUrl + 'lib/sortable/jquery.binding.js"><\/script>');
+        var event;
+        try {
+            event = new CustomEvent(name, {bubbles: true, detail: args});
+        } catch (e) {
+            event = document.createEvent('CustomEvent');
+            event.initCustomEvent(name, true, false, args);
         }
-        if (!jQuery().ajaxForm) {
-            document.write('<script src="' + TicketsConfig.jsUrl + 'lib/jquery.form.min.js"><\/script>');
+        document.dispatchEvent(event);
+    },
+
+    _appendData: function (body, data) {
+        Object.keys(data || {}).forEach(function (key) {
+            var value = data[key];
+            if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+                Object.keys(value).forEach(function (subKey) {
+                    body.append(key + '[' + subKey + ']', value[subKey]);
+                });
+            } else {
+                body.append(key, value);
+            }
+        });
+    },
+
+    post: function (data, callback) {
+        var body = new URLSearchParams();
+        this._appendData(body, data);
+        if (TicketsConfig.csrfToken) {
+            body.append('csrf_token', TicketsConfig.csrfToken);
         }
-        if (!jQuery().jGrowl) {
-            document.write('<script src="' + TicketsConfig.jsUrl + 'lib/jquery.jgrowl.min.js"><\/script>');
+        fetch(TicketsConfig.actionUrl, {
+            method: 'POST',
+            body: body,
+            credentials: 'same-origin',
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        }).then(function (response) {
+            return response.text();
+        }).then(function (text) {
+            var parsed;
+            try {
+                parsed = JSON.parse(text);
+            } catch (e) {
+                parsed = {success: false, message: ''};
+            }
+            callback(parsed);
+        }).catch(function () {
+            callback({success: false, message: ''});
+        });
+    },
+
+    submitForm: function (form, extraData, beforeSubmit, success) {
+        if (beforeSubmit && beforeSubmit() === false) {
+            return;
         }
-        if (!jQuery().sisyphus) {
-            document.write('<script src="' + TicketsConfig.jsUrl + 'lib/jquery.sisyphus.min.js"><\/script>');
+        var body = new FormData(form);
+        this._appendData(body, extraData);
+        if (TicketsConfig.csrfToken && !body.has('csrf_token')) {
+            body.append('csrf_token', TicketsConfig.csrfToken);
+        }
+        var self = this;
+        fetch(TicketsConfig.actionUrl, {
+            method: 'POST',
+            body: body,
+            credentials: 'same-origin',
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        }).then(function (response) {
+            return response.text();
+        }).then(function (text) {
+            var parsed;
+            try {
+                parsed = JSON.parse(text);
+            } catch (e) {
+                parsed = {success: false, message: ''};
+            }
+            success(parsed);
+        }).catch(function () {
+            success({success: false, message: ''});
+        });
+    },
+
+    _prettyPrint: function () {
+        if (typeof window.prettyPrint === 'function') {
+            window.prettyPrint();
+        }
+    },
+
+    // Draft autosave replacing sisyphus: localStorage per form id.
+    autosave: {
+        _key: function (form) {
+            return 'tickets-draft-' + (form.id || 'form');
+        },
+        init: function (form) {
+            if (!form || !form.id) {
+                return;
+            }
+            var self = this;
+            try {
+                var saved = window.localStorage.getItem(this._key(form));
+                if (saved) {
+                    var data = JSON.parse(saved);
+                    Object.keys(data).forEach(function (name) {
+                        var field = form.elements.namedItem(name);
+                        if (field && !field.classList.contains('disable-sisyphus') && 'value' in field) {
+                            field.value = data[name];
+                        }
+                    });
+                }
+            } catch (e) {}
+            form.addEventListener('input', function () {
+                var data = {};
+                Array.prototype.forEach.call(form.elements, function (field) {
+                    if (field.name && field.type !== 'submit' && field.type !== 'button'
+                        && !field.classList.contains('disable-sisyphus')) {
+                        data[field.name] = field.value;
+                    }
+                });
+                try {
+                    window.localStorage.setItem(self._key(form), JSON.stringify(data));
+                } catch (e) {}
+            });
+        },
+        release: function (form) {
+            if (!form) {
+                return;
+            }
+            try {
+                window.localStorage.removeItem(this._key(form));
+            } catch (e) {}
+        }
+    },
+
+    initialize: function () {
+        // Optional syntax highlighting, loaded lazily (was $.getScript).
+        if (typeof window['prettyPrint'] != 'function') {
+            var script = document.createElement('script');
+            script.src = TicketsConfig.jsUrl + 'lib/prettify/prettify.js';
+            script.onload = function () {
+                Tickets._prettyPrint();
+            };
+            document.head.appendChild(script);
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.type = 'text/css';
+            link.href = TicketsConfig.jsUrl + 'lib/prettify/prettify.css';
+            document.head.appendChild(link);
         }
 
+        var on = function (types, selector, handler) {
+            Tickets._on(types, selector, handler);
+        };
+
         // Forms listeners
-        $(document).on('click', '#comment-preview-placeholder a', function () {
-            return false;
+        on('click', '#comment-preview-placeholder a', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
         });
-        $(document).on('change', '#comments-subscribe', function () {
+        on('change', '#comments-subscribe', function () {
             var thread_id = Tickets.threadId(this);
-            Tickets.comment.subscribe($(thread_id + ' [name="thread"]'));
+            var threadInput = Tickets._qs(thread_id + ' [name="thread"]');
+            Tickets.comment.subscribe(threadInput);
         });
-        $(document).on('change', '#tickets-subscribe', function () {
-            Tickets.ticket.subscribe($(this).data('id'));
+        on('change', '#tickets-subscribe', function () {
+            Tickets.ticket.subscribe(this.dataset.id);
         });
-        $(document).on('change', '#tickets-author-subscribe', function () {
-            Tickets.author.subscribe($(this).data('id'));
+        on('change', '#tickets-author-subscribe', function () {
+            Tickets.author.subscribe(this.dataset.id);
         });
-        $(document).on('submit', '#ticketForm', function (e) {
-            Tickets.ticket.save(this, $(this).find('[type="submit"]')[0]);
+        on('submit', '#ticketForm', function (e) {
+            Tickets.ticket.save(this, this.querySelector('[type="submit"]'));
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
-        $(document).on('submit', '#comment-form', function (e) {
-            Tickets.comment.save(this, $(this).find('[type="submit"]')[0], Tickets.threadId(this));
+        on('submit', '#comment-form', function (e) {
+            Tickets.comment.save(this, this.querySelector('[type="submit"]'), Tickets.threadId(this));
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
         // Preview and submit
-        $(document).on('click touchend', '#ticketForm .preview, #ticketForm .save, #ticketForm .draft, #ticketForm .publish', function (e) {
-            if ($(this).hasClass('preview')) {
+        on('click touchend', '#ticketForm .preview, #ticketForm .save, #ticketForm .draft, #ticketForm .publish', function (e) {
+            if (this.classList.contains('preview')) {
                 Tickets.ticket.preview(this.form, this);
-            }
-            else {
+            } else {
                 Tickets.ticket.save(this.form, this);
             }
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
         // Delete
-        $(document).on('click touchend', '#ticketForm .delete, #ticketForm .undelete', function (e) {
-            var confirm_text = $(this).attr('data-confirm');
-            var param = $(this).hasClass('delete')?'delete':'undelete';
+        on('click touchend', '#ticketForm .delete, #ticketForm .undelete', function (e) {
+            var confirm_text = this.getAttribute('data-confirm');
+            var param = this.classList.contains('delete') ? 'delete' : 'undelete';
             if (confirm(confirm_text)) {
                 Tickets.ticket.delete(this.form, this, param);
             }
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
-        $(document).on('click touchend', '#comment-form .preview, #comment-form .submit', function (e) {
+        on('click touchend', '#comment-form .preview, #comment-form .submit', function (e) {
             var thread_id = Tickets.threadId(this);
-            if ($(this).hasClass('preview')) {
+            if (this.classList.contains('preview')) {
                 Tickets.comment.preview(this.form, this, thread_id);
-            }
-            else {
+            } else {
                 Tickets.comment.save(this.form, this, thread_id);
             }
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
         // Hotkeys
-        $(document).on('keydown', '#ticketForm, #comment-form', function (e) {
-            if (e.keyCode == 13) {
+        on('keydown', '#ticketForm, #comment-form', function (e) {
+            if (e.key === 'Enter' || e.keyCode == 13) {
                 if (e.shiftKey && (e.ctrlKey || e.metaKey)) {
-                    $(this).submit();
-                }
-                else if ((e.ctrlKey || e.metaKey)) {
-                    $(this).find('input[type="button"].preview').click();
+                    if (this.requestSubmit) {
+                        this.requestSubmit();
+                    } else {
+                        this.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+                    }
+                } else if ((e.ctrlKey || e.metaKey)) {
+                    var previewButton = this.querySelector('input[type="button"].preview');
+                    if (previewButton) {
+                        previewButton.click();
+                    }
                 }
             }
         });
         // Show and hide forms
-        $(document).on('click touchend', '#comment-new-link a', function (e) {
+        on('click touchend', '#comment-new-link a', function (e) {
             Tickets.forms.comment(Tickets.threadId(this));
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
-        $(document).on('click touchend', '.comment-reply a', function (e) {
-            var id = $(this).parents('.ticket-comment').data('id');
-            if ($(this).hasClass('reply')) {
+        on('click touchend', '.comment-reply a', function (e) {
+            var commentEl = this.closest('.ticket-comment');
+            var id = commentEl ? commentEl.dataset.id : null;
+            if (this.classList.contains('reply')) {
                 Tickets.forms.reply(id);
-            }
-            else if ($(this).hasClass('edit')) {
+            } else if (this.classList.contains('edit')) {
                 Tickets.forms.edit(id);
             }
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
         // Votes and rating
-        $(document).on('click touchend', '.ticket-comment-rating.active > .vote', function (e) {
-            var id = $(this).parents('.ticket-comment').data('id');
-            if ($(this).hasClass('plus')) {
+        on('click touchend', '.ticket-comment-rating.active > .vote', function (e) {
+            var holder = this.closest('.ticket-comment');
+            var id = holder ? holder.dataset.id : null;
+            if (this.classList.contains('plus')) {
                 Tickets.Vote.comment.vote(this, id, 1);
-            }
-            else if ($(this).hasClass('minus')) {
+            } else if (this.classList.contains('minus')) {
                 Tickets.Vote.comment.vote(this, id, -1);
             }
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
-        $(document).on('click touchend', '.ticket-rating.active > .vote', function (e) {
-            var id = $(this).parents('.ticket-meta').data('id');
-            if ($(this).hasClass('plus')) {
+        on('click touchend', '.ticket-rating.active > .vote', function (e) {
+            var holder = this.closest('.ticket-meta');
+            var id = holder ? holder.dataset.id : null;
+            if (this.classList.contains('plus')) {
                 Tickets.Vote.ticket.vote(this, id, 1);
-            }
-            else if ($(this).hasClass('minus')) {
+            } else if (this.classList.contains('minus')) {
                 Tickets.Vote.ticket.vote(this, id, -1);
-            }
-            else {
+            } else {
                 Tickets.Vote.ticket.vote(this, id, 0);
             }
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
-        // --
         // Stars
-        $(document).on('click touchend', '.ticket-comment-star.active > .star', function (e) {
-            var id = $(this).parents('.ticket-comment').data('id');
+        on('click touchend', '.ticket-comment-star.active > .star', function (e) {
+            var holder = this.closest('.ticket-comment');
+            var id = holder ? holder.dataset.id : null;
             Tickets.Star.comment.star(this, id, 0);
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
-        $(document).on('click touchend', '.ticket-star.active > .star', function (e) {
-            var id = $(this).parents('.ticket-meta').data('id');
+        on('click touchend', '.ticket-star.active > .star', function (e) {
+            var holder = this.closest('.ticket-meta');
+            var id = holder ? holder.dataset.id : null;
             Tickets.Star.ticket.star(this, id, 0);
             e.preventDefault();
-            return false;
+            e.stopPropagation();
         });
 
-        $(document).ready(function () {
-            if (TicketsConfig.enable_editor == true) {
-                $('#ticket-editor').markItUp(TicketsConfig.editor.ticket);
+        var initEditor = function (textarea, settings) {
+            if (textarea && window.TicketsEditor) {
+                TicketsEditor.init(textarea, settings || {});
             }
+        };
+
+        document.addEventListener('DOMContentLoaded', function () {
             if (TicketsConfig.enable_editor == true) {
-                $('.comments-thread').each(function () {
-                    $(this).find('#comment-editor').markItUp(TicketsConfig.editor.comment);
+                initEditor(document.getElementById('ticket-editor'), TicketsConfig.editor && TicketsConfig.editor.ticket);
+                Tickets._qsa('.comments-thread').forEach(function (thread) {
+                    var textarea = thread.querySelector('#comment-form textarea');
+                    if (textarea) {
+                        initEditor(textarea, TicketsConfig.editor && TicketsConfig.editor.comment);
+                    }
                 });
             }
 
-            // Attach the per-session CSRF token to every action.php
-            // request (submitted forms and standalone posts alike).
-            $.ajaxPrefilter(function (options) {
-                if (TicketsConfig.csrfToken && options.url && options.url.indexOf(TicketsConfig.actionUrl) === 0) {
-                    if (window.FormData && options.data instanceof FormData) {
-                        if (!options.data.has('csrf_token')) {
-                            options.data.append('csrf_token', TicketsConfig.csrfToken);
-                        }
-                    } else if (typeof options.data === 'string') {
-                        options.data += (options.data ? '&' : '') + 'csrf_token=' + encodeURIComponent(TicketsConfig.csrfToken);
-                    } else if (options.data && typeof options.data === 'object') {
-                        options.data.csrf_token = TicketsConfig.csrfToken;
-                    } else {
-                        options.data = {csrf_token: TicketsConfig.csrfToken};
-                    }
-                }
-            });
-
-            $.jGrowl.defaults.closerTemplate = '<div>[ ' + TicketsConfig.close_all_message + ' ]</div>';
-
-            $('.comments-thread').each(function () {
-                var count = $(this).find('.ticket-comment').length;
-                $(this).find('#comment-total, .ticket-comments-count').text(count);
+            Tickets._qsa('.comments-thread').forEach(function (thread) {
+                var count = thread.querySelectorAll('.ticket-comment').length;
+                Tickets._qsa('#comment-total, .ticket-comments-count', thread).forEach(function (el) {
+                    el.textContent = count;
+                });
             });
 
             if (window.location.hash === '#comments' || window.location.hash === '#first_unread') {
-                var target = $('#first_unread');
-                if (!target.length) {
-                    target = $('.ticket-comment-new:first');
+                var target = document.getElementById('first_unread');
+                if (!target) {
+                    target = document.querySelector('.ticket-comment-new');
                 }
-                if (!target.length) {
-                    target = $('#comments');
+                if (!target) {
+                    target = document.getElementById('comments');
                 }
-                if (target.length) {
-                    Tickets.utils.goto(target.attr('id') || 'comments');
+                if (target) {
+                    Tickets.utils.goto(target.id || 'comments');
                 }
             }
 
-            $("#ticketForm.create").sisyphus({
-                excludeFields: $('#ticketForm .disable-sisyphus')
-            });
+            var ticketForm = document.getElementById('ticketForm');
+            if (ticketForm && ticketForm.classList.contains('create')) {
+                Tickets.autosave.init(ticketForm);
+            }
 
             // Auto hide new comment button
-            $('.comments-thread').each(function () {
-                if ($(this).find('#comment-form').is(':visible')) {
-                    $(this).find('#comment-new-link').hide();
+            Tickets._qsa('.comments-thread').forEach(function (thread) {
+                var form = thread.querySelector('#comment-form');
+                var link = thread.querySelector('#comment-new-link');
+                if (!form || !link) {
+                    return;
+                }
+                var visible = !!(form.offsetWidth || form.offsetHeight || form.getClientRects().length);
+                if (visible) {
+                    link.style.display = 'none';
                 } else {
-                    $(this).find('#comment-form').hide();
-                    $(this).find('#comment-new-link').show();
+                    form.style.display = 'none';
+                    link.style.display = '';
                 }
             });
         });
 
         // Link to parent comment (scoped to current thread)
-        $(document).on('click touchend', '.comments-thread .ticket-comment-up a', function () {
+        on('click touchend', '.comments-thread .ticket-comment-up a', function (e) {
             var thread_id = Tickets.threadId(this);
-            var id = $(this).data('id');
-            var parent = $(this).data('parent');
+            var id = this.dataset.id;
+            var parent = this.dataset.parent;
             if (parent && id) {
                 Tickets.utils.goto('comment-' + parent);
-                $(thread_id + ' #comment-' + parent + ' .ticket-comment-down:lt(1)').show().find('a').attr('data-child', id);
+                var down = document.querySelector(thread_id + ' #comment-' + parent + ' .ticket-comment-down');
+                if (down) {
+                    down.style.display = '';
+                    var downLink = down.querySelector('a');
+                    if (downLink) {
+                        downLink.dataset.child = id;
+                    }
+                }
             }
-            return false;
+            e.preventDefault();
+            e.stopPropagation();
         });
 
         // Link to child comment (scoped to current thread)
-        $(document).on('click touchend', '.comments-thread .ticket-comment-down a', function () {
-            var child = $(this).data('child');
+        on('click touchend', '.comments-thread .ticket-comment-down a', function (e) {
+            var child = this.dataset.child;
             if (child) {
                 Tickets.utils.goto('comment-' + child);
             }
-            $(this).attr('data-child', '').parent().hide();
-            return false;
+            this.dataset.child = '';
+            if (this.parentElement) {
+                this.parentElement.style.display = 'none';
+            }
+            e.preventDefault();
+            e.stopPropagation();
         });
     },
 
     ticket: {
         preview: function (form, button) {
-            $(document).trigger('tickets_before_ticket_preview', form, button);
-            $(form).ajaxSubmit({
-                data: {action: 'ticket/preview'},
-                url: TicketsConfig.actionUrl,
-                form: form,
-                button: button,
-                dataType: 'json',
-                beforeSubmit: function () {
-                    $(button).attr('disabled', 'disabled');
-                    return true;
-                },
-                success: function (response) {
-                    $(document).trigger('tickets_ticket_preview', response);
-                    var element = $('#ticket-preview-placeholder');
+            Tickets._trigger('tickets_before_ticket_preview', [form, button]);
+            Tickets.submitForm(form, {action: 'ticket/preview'}, function () {
+                button.disabled = true;
+                return true;
+            }, function (response) {
+                Tickets._trigger('tickets_ticket_preview', [response]);
+                var element = document.getElementById('ticket-preview-placeholder');
+                if (element) {
                     if (response.success) {
-                        element.html(response.data.preview).show();
-                        prettyPrint();
-                    }
-                    else {
-                        element.html('').hide();
+                        element.innerHTML = response.data.preview;
+                        element.style.display = '';
+                        Tickets._prettyPrint();
+                    } else {
+                        element.innerHTML = '';
+                        element.style.display = 'none';
                         Tickets.Message.error(response.message);
                     }
-                    $(button).removeAttr('disabled');
                 }
+                button.disabled = false;
             });
         },
 
         delete: function (form, button, action) {
-            $(form).ajaxSubmit({
-                data: {action: 'ticket/'+action},
-                url: TicketsConfig.actionUrl,
-                form: form,
-                button: button,
-                dataType: 'json',
-                beforeSubmit: function () {
-                    $(button).attr('disabled', 'disabled');
-                    return true;
-                },
-                success: function (response) {
-                    $(document).trigger('tickets_ticket_'+action, response);
-                    if (response.success) {
-                        if (response.message) {
-                            Tickets.Message.success(response.message);
-                        }
-                        if (response.data.redirect) {
-                            document.location.href = response.data.redirect;
-                        }
+            Tickets.submitForm(form, {action: 'ticket/' + action}, function () {
+                button.disabled = true;
+                return true;
+            }, function (response) {
+                Tickets._trigger('tickets_ticket_' + action, [response]);
+                if (response.success) {
+                    if (response.message) {
+                        Tickets.Message.success(response.message);
                     }
-                    else {
-                        Tickets.Message.error(response.message);
+                    if (response.data.redirect) {
+                        document.location.href = response.data.redirect;
                     }
-                    $(button).removeAttr('disabled');
+                } else {
+                    Tickets.Message.error(response.message);
                 }
+                button.disabled = false;
             });
         },
 
         save: function (form, button) {
-            $(document).trigger('tickets_before_ticket_save', form, button);
+            Tickets._trigger('tickets_before_ticket_save', [form, button]);
             var action = 'ticket/';
-            switch ($(button).prop('name')) {
+            switch (button.name) {
                 case 'draft':
                     action += 'draft';
                     break;
@@ -308,53 +467,59 @@ var Tickets = {
                     break;
             }
 
-            $(form).ajaxSubmit({
-                data: {action: action},
-                url: TicketsConfig.actionUrl,
-                form: form,
-                button: button,
-                dataType: 'json',
-                beforeSubmit: function () {
-                    $(form).find('input[type="submit"], input[type="button"]').attr('disabled', 'disabled');
-                    $('.error', form).text('');
-                    return true;
-                },
-                success: function (response) {
-                    $(document).trigger('tickets_ticket_save', response);
-                    $('#ticketForm.create').sisyphus().manuallyReleaseData();
+            var setButtonsDisabled = function (disabled) {
+                Tickets._qsa('input[type="submit"], input[type="button"]', form).forEach(function (input) {
+                    input.disabled = disabled;
+                });
+            };
 
-                    if (response.success) {
-                        if (response.message) {
-                            Tickets.Message.success(response.message);
-                        }
-                        if (action == 'ticket/save') {
-                            $(form).find('input[type="submit"], input[type="button"]').removeAttr('disabled');
-                            if (response.data['content']) {
-                                $('#ticket-editor').val(response.data['content']);
-                            }
-                            $('#ticket-files-list').find('.deleted').each(function() {
-                                $(this).remove();
-                            })
-                        }
-                        else if (response.data.redirect) {
-                            document.location.href = response.data.redirect;
-                        }
+            Tickets.submitForm(form, {action: action}, function () {
+                setButtonsDisabled(true);
+                Tickets._qsa('.error', form).forEach(function (el) {
+                    el.textContent = '';
+                });
+                return true;
+            }, function (response) {
+                Tickets._trigger('tickets_ticket_save', [response]);
+                var createForm = document.getElementById('ticketForm');
+                if (createForm && createForm.classList.contains('create')) {
+                    Tickets.autosave.release(createForm);
+                }
+
+                if (response.success) {
+                    if (response.message) {
+                        Tickets.Message.success(response.message);
                     }
-                    else {
-                        $(form).find('input[type="submit"], input[type="button"]').removeAttr('disabled');
-                        Tickets.Message.error(response.message);
-                        if (response.data) {
-                            var i, field;
-                            for (i in response.data) {
-                                field = response.data[i];
-                                $(form).find('[name="' + field.field + '"]').parent().find('.error').text(field.message)
-                                var elem = $(form).find('[name="' + field.field + '"]').parent().find('.error');
-                                if (!elem.length) {
-                                    elem = $(form).find('#' + field.field + '-error');
-                                }
-                                if (elem.length) {
-                                    elem.text(field.message)
-                                }
+                    if (action == 'ticket/save') {
+                        setButtonsDisabled(false);
+                        if (response.data && response.data['content']) {
+                            var editor = document.getElementById('ticket-editor');
+                            if (editor) {
+                                editor.value = response.data['content'];
+                            }
+                        }
+                        Tickets._qsa('#ticket-files-list .deleted').forEach(function (el) {
+                            el.remove();
+                        });
+                    } else if (response.data && response.data.redirect) {
+                        document.location.href = response.data.redirect;
+                    }
+                } else {
+                    setButtonsDisabled(false);
+                    Tickets.Message.error(response.message);
+                    if (response.data) {
+                        for (var i in response.data) {
+                            if (!Object.prototype.hasOwnProperty.call(response.data, i)) {
+                                continue;
+                            }
+                            var field = response.data[i];
+                            var input = form.querySelector('[name="' + field.field + '"]');
+                            var elem = input ? input.parentElement.querySelector('.error') : null;
+                            if (!elem) {
+                                elem = document.getElementById(field.field + '-error');
+                            }
+                            if (elem) {
+                                elem.textContent = field.message;
                             }
                         }
                     }
@@ -364,14 +529,13 @@ var Tickets = {
 
         subscribe: function (section) {
             if (section) {
-                $.post(TicketsConfig.actionUrl, {action: "section/subscribe", section: section}, function (response) {
+                Tickets.post({action: 'section/subscribe', section: section}, function (response) {
                     if (response.success) {
                         Tickets.Message.success(response.message);
-                    }
-                    else {
+                    } else {
                         Tickets.Message.error(response.message);
                     }
-                }, 'json');
+                });
             }
         }
     },
@@ -379,27 +543,22 @@ var Tickets = {
     comment: {
         preview: function (form, button, thread_id) {
             thread_id = thread_id || Tickets.threadId(form) || '';
-            $(document).trigger('tickets_before_comment_preview', form, button);
-            $(form).ajaxSubmit({
-                data: {action: 'comment/preview'},
-                url: TicketsConfig.actionUrl,
-                form: form,
-                button: button,
-                dataType: 'json',
-                beforeSubmit: function () {
-                    $(button).attr('disabled', 'disabled');
-                    return true;
-                },
-                success: function (response) {
-                    $(document).trigger('tickets_comment_preview', response);
-                    $(button).removeAttr('disabled');
-                    if (response.success) {
-                        $(thread_id + ' #comment-preview-placeholder').html(response.data.preview).show();
-                        prettyPrint();
+            Tickets._trigger('tickets_before_comment_preview', [form, button]);
+            Tickets.submitForm(form, {action: 'comment/preview'}, function () {
+                button.disabled = true;
+                return true;
+            }, function (response) {
+                Tickets._trigger('tickets_comment_preview', [response]);
+                button.disabled = false;
+                var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+                if (response.success) {
+                    if (placeholder) {
+                        placeholder.innerHTML = response.data.preview;
+                        placeholder.style.display = '';
                     }
-                    else {
-                        Tickets.Message.error(response.message);
-                    }
+                    Tickets._prettyPrint();
+                } else {
+                    Tickets.Message.error(response.message);
                 }
             });
             return false;
@@ -407,66 +566,79 @@ var Tickets = {
 
         save: function (form, button, thread_id) {
             thread_id = thread_id || Tickets.threadId(form) || '';
-            $(document).trigger('tickets_before_comment_save', form, button);
-            $(form).ajaxSubmit({
-                data: {action: 'comment/save'},
-                url: TicketsConfig.actionUrl,
-                form: form,
-                button: button,
-                dataType: 'json',
-                beforeSubmit: function () {
-                    clearInterval(window.timer);
-                    $('.error', form).text('');
-                    $(button).attr('disabled', 'disabled');
-                    return true;
-                },
-                success: function (response) {
-                    $(button).removeAttr('disabled');
-                    $(document).trigger('tickets_comment_save', response);
-                    if (response.success) {
-                        Tickets.forms.comment(thread_id, false);
-                        $(thread_id + ' #comment-preview-placeholder').html('').hide();
-                        $(thread_id + ' #comment-editor', form).val('');
-                        $(thread_id + ' .ticket-comment .comment-reply a').show();
-
-                        // autoPublish = 0
-                        if (!response.data.length && response.message) {
-                            Tickets.Message.info(response.message);
-                        }
-                        else {
-                            Tickets.comment.insert(thread_id, response.data.comment);
-                            Tickets.utils.goto($(response.data.comment).attr('id'));
-                        }
-
-                        Tickets.comment.getlist(thread_id);
-                        prettyPrint();
+            Tickets._trigger('tickets_before_comment_save', [form, button]);
+            Tickets.submitForm(form, {action: 'comment/save'}, function () {
+                clearInterval(window.timer);
+                Tickets._qsa('.error', form).forEach(function (el) {
+                    el.textContent = '';
+                });
+                button.disabled = true;
+                return true;
+            }, function (response) {
+                button.disabled = false;
+                Tickets._trigger('tickets_comment_save', [response]);
+                if (response.success) {
+                    Tickets.forms.comment(thread_id, false);
+                    var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+                    if (placeholder) {
+                        placeholder.innerHTML = '';
+                        placeholder.style.display = 'none';
                     }
-                    else {
-                        Tickets.Message.error(response.message);
-                        if (response.data) {
-                            var errors = [];
-                            var i, field;
-                            for (i in response.data) {
-                                field = response.data[i];
-                                var elem = $(form).find('[name="' + field.field + '"]').parent().find('.error');
-                                if (!elem.length) {
-                                    elem = $(form).find('#' + field.field + '-error');
-                                }
-                                if (elem.length) {
-                                    elem.text(field.message)
-                                }
-                                else if (field.field && field.message) {
-                                    errors.push(field.field + ': ' + field.message);
-                                }
+                    var editor = form.querySelector('#comment-editor');
+                    if (editor) {
+                        editor.value = '';
+                    }
+                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+                        link.style.display = '';
+                    });
+
+                    // autoPublish = 0
+                    if (response.data && !response.data.length && !response.data.comment && response.message) {
+                        Tickets.Message.info(response.message);
+                    } else if (response.data && response.data.comment) {
+                        Tickets.comment.insert(thread_id, response.data.comment);
+                        var holder = document.createElement('div');
+                        holder.innerHTML = response.data.comment;
+                        var inserted = holder.querySelector('[id]');
+                        Tickets.utils.goto(inserted ? inserted.id : '');
+                    }
+
+                    Tickets.comment.getlist(thread_id);
+                    Tickets._prettyPrint();
+                } else {
+                    Tickets.Message.error(response.message);
+                    if (response.data) {
+                        var errors = [];
+                        for (var i in response.data) {
+                            if (!Object.prototype.hasOwnProperty.call(response.data, i)) {
+                                continue;
                             }
-                            if (errors.length) {
-                                Tickets.Message.error(errors.join('<br/>'));
+                            var field = response.data[i];
+                            var input = form.querySelector('[name="' + field.field + '"]');
+                            var elem = input ? input.parentElement.querySelector('.error') : null;
+                            if (!elem) {
+                                elem = document.getElementById(field.field + '-error');
+                            }
+                            if (elem) {
+                                elem.textContent = field.message;
+                            } else if (field.field && field.message) {
+                                errors.push(field.field + ': ' + field.message);
                             }
                         }
+                        if (errors.length) {
+                            Tickets.Message.error(errors.join('<br/>'));
+                        }
                     }
-                    if (response.data && response.data.captcha) {
-                        $(thread_id + ' input[name="captcha"]', form).val('').focus();
-                        $(thread_id + ' #comment-captcha', form).text(response.data.captcha);
+                }
+                if (response.data && response.data.captcha) {
+                    var captchaInput = form.querySelector('input[name="captcha"]');
+                    var captchaLabel = document.querySelector(thread_id + ' #comment-captcha');
+                    if (captchaInput) {
+                        captchaInput.value = '';
+                        captchaInput.focus();
+                    }
+                    if (captchaLabel) {
+                        captchaLabel.textContent = response.data.captcha;
                     }
                 }
             });
@@ -475,22 +647,25 @@ var Tickets = {
 
         getlist: function (thread_id) {
             thread_id = thread_id || '';
-            var form = $(thread_id + ' #comment-form');
-            var thread = $('[name="thread"]', form);
-            if (!thread.length) {
+            var form = document.querySelector(thread_id + ' #comment-form');
+            var thread = form ? form.querySelector('[name="thread"]') : null;
+            if (!thread) {
                 return false;
             }
             Tickets.tpanel.start(thread_id);
             var fetchBatch = function () {
-                $.post(TicketsConfig.actionUrl, {action: 'comment/getlist', thread: thread.val()}, function (response) {
+                Tickets.post({action: 'comment/getlist', thread: thread.value}, function (response) {
                     var comments = (response.data && response.data.comments) || {};
                     for (var k in comments) {
-                        if (comments.hasOwnProperty(k)) {
+                        if (Object.prototype.hasOwnProperty.call(comments, k)) {
                             Tickets.comment.insert(thread_id, comments[k], true);
                         }
                     }
-                    var count = $(thread_id + ' .ticket-comment').length;
-                    $(thread_id + ' #comment-total, ' + thread_id + ' .ticket-comments-count').text(count);
+                    var root = Tickets.tpanel.root(thread_id);
+                    var count = root.querySelectorAll('.ticket-comment').length;
+                    Tickets._qsa('#comment-total, .ticket-comments-count', root).forEach(function (el) {
+                        el.textContent = count;
+                    });
 
                     // Server bounds each fetch (has_more): keep polling
                     // until the unseen backlog is drained (#255).
@@ -499,7 +674,7 @@ var Tickets = {
                         return;
                     }
                     Tickets.tpanel.stop(thread_id);
-                }, 'json');
+                });
             };
             fetchBatch();
             return true;
@@ -512,75 +687,94 @@ var Tickets = {
                 thread_id = '';
             }
             thread_id = thread_id || '';
-            var comment = $(data);
-            var parent = $(comment).attr('data-parent');
-            var id = $(comment).attr('id');
-            var exists = $('#' + id);
+            var scope = thread_id ? document.querySelector(thread_id) : document;
+            var wrapper = document.createElement('div');
+            wrapper.innerHTML = String(data).trim();
+            var comment = wrapper.firstElementChild;
+            if (!comment) {
+                return;
+            }
+            var parent = comment.getAttribute('data-parent');
+            var id = comment.getAttribute('id');
+            var exists = id ? document.getElementById(id) : null;
             var children = '';
 
-            if (exists.length > 0) {
-                var np = exists.data('newparent');
-                comment.attr('data-newparent', np);
-                data = comment[0].outerHTML;
-                if (remove) {
-                    children = exists.find('.comments-list').html();
-                    exists.remove();
+            if (exists) {
+                var np = exists.dataset.newparent;
+                if (np) {
+                    comment.setAttribute('data-newparent', np);
                 }
-                else {
-                    exists.replaceWith(data);
+                if (remove) {
+                    var list = exists.querySelector('.comments-list');
+                    children = list ? list.innerHTML : '';
+                    exists.remove();
+                } else {
+                    exists.outerHTML = comment.outerHTML;
                     return;
                 }
             }
 
+            var commentsRoot = scope.querySelector('#comments');
             if (!TicketsConfig.thread_tree) {
                 if (TicketsConfig.formBefore) {
-                    $(thread_id + ' #comments').prepend(data);
+                    commentsRoot.insertBefore(comment, commentsRoot.firstChild);
                 } else {
-                    $(thread_id + ' #comments').append(data);
+                    commentsRoot.appendChild(comment);
                 }
-            }
-            else if (parent == 0 && TicketsConfig.formBefore) {
-                $(thread_id + ' #comments').prepend(data)
-            }
-            else if (parent == 0) {
-                $(thread_id + ' #comments').append(data)
-            }
-            else {
-                var pcomm = $(thread_id + ' #comment-' + parent);
-                if (pcomm.data('parent') != pcomm.data('newparent')) {
-                    parent = pcomm.data('newparent');
-                    comment.attr('data-newparent', parent);
-                    data = comment[0].outerHTML;
-                }
-                else if (TicketsConfig.thread_depth) {
-                    var level = pcomm.parents('.ticket-comment').length;
-                    if (level > 0 && level >= (TicketsConfig.thread_depth - 1)) {
-                        parent = pcomm.data('parent');
-                        comment.attr('data-newparent', parent);
-                        data = comment[0].outerHTML;
+            } else if (parent == 0 && TicketsConfig.formBefore) {
+                commentsRoot.insertBefore(comment, commentsRoot.firstChild);
+            } else if (parent == 0) {
+                commentsRoot.appendChild(comment);
+            } else {
+                var pcomm = scope.querySelector('#comment-' + parent);
+                if (!pcomm) {
+                    commentsRoot.appendChild(comment);
+                } else {
+                    if (pcomm.dataset.parent != pcomm.dataset.newparent) {
+                        parent = pcomm.dataset.newparent;
+                        comment.setAttribute('data-newparent', parent);
+                    } else if (TicketsConfig.thread_depth) {
+                        var level = 0;
+                        var ancestor = pcomm.parentElement;
+                        while (ancestor) {
+                            if (ancestor.classList && ancestor.classList.contains('ticket-comment')) {
+                                level++;
+                            }
+                            ancestor = ancestor.parentElement;
+                        }
+                        if (level > 0 && level >= (TicketsConfig.thread_depth - 1)) {
+                            parent = pcomm.dataset.parent;
+                            comment.setAttribute('data-newparent', parent);
+                        }
+                    }
+                    var targetList = scope.querySelector('#comment-' + parent + ' > .comments-list')
+                        || scope.querySelector('#comment-' + parent + ' > div > .comments-list');
+                    if (targetList) {
+                        targetList.appendChild(comment);
+                    } else {
+                        commentsRoot.appendChild(comment);
                     }
                 }
-                $(thread_id + ' #comment-' + parent + ' > .comments-list, ' + thread_id + ' #comment-' + parent + ' > div > .comments-list').append(data);
             }
 
-            if (children.length > 0) {
-                $('#' + id).find('.comments-list').html(children);
+            if (children) {
+                var inserted = document.getElementById(id);
+                var insertedList = inserted ? inserted.querySelector('.comments-list') : null;
+                if (insertedList) {
+                    insertedList.innerHTML = children;
+                }
             }
         },
 
         subscribe: function (thread) {
-            if (thread.length) {
-                $.post(TicketsConfig.actionUrl, {
-                    action: "comment/subscribe",
-                    thread: thread.val()
-                }, function (response) {
+            if (thread) {
+                Tickets.post({action: 'comment/subscribe', thread: thread.value}, function (response) {
                     if (response.success) {
                         Tickets.Message.success(response.message);
-                    }
-                    else {
+                    } else {
                         Tickets.Message.error(response.message);
                     }
-                }, 'json');
+                });
             }
         }
     },
@@ -588,14 +782,13 @@ var Tickets = {
     author: {
         subscribe: function (author) {
             if (author) {
-                $.post(TicketsConfig.actionUrl, {action: "author/subscribe", author: author}, function (response) {
+                Tickets.post({action: 'author/subscribe', author: author}, function (response) {
                     if (response.success) {
                         Tickets.Message.success(response.message);
-                    }
-                    else {
+                    } else {
                         Tickets.Message.error(response.message);
                     }
-                }, 'json');
+                });
             }
         }
     },
@@ -603,36 +796,68 @@ var Tickets = {
     forms: {
         reply: function (comment_id) {
             var thread_id = Tickets.threadId('#comment-' + comment_id);
-            $(thread_id + ' #comment-new-link').show();
+            var newLink = document.querySelector(thread_id + ' #comment-new-link');
+            if (newLink) {
+                newLink.style.display = '';
+            }
 
             clearInterval(window.timer);
-            var form = $(thread_id + ' #comment-form');
-            $('.time', form).text('');
-            $(thread_id + ' .ticket-comment .comment-reply a').show();
+            var form = document.querySelector(thread_id + ' #comment-form');
+            var time = form.querySelector('.time');
+            if (time) {
+                time.textContent = '';
+            }
+            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+                link.style.display = '';
+            });
 
-            $(thread_id + ' #comment-preview-placeholder').hide();
-            $('input[name="parent"]', form).val(comment_id);
-            $('input[name="id"]', form).val(0);
+            var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+            if (placeholder) {
+                placeholder.style.display = 'none';
+            }
+            form.querySelector('input[name="parent"]').value = comment_id;
+            form.querySelector('input[name="id"]').value = 0;
             if (!TicketsConfig.thread_tree && !TicketsConfig.enable_editor) {
-                var parentText = $.trim($(thread_id + ' #comment-' + comment_id + ' .ticket-comment-body:first').text());
+                var bodyEl = document.querySelector(thread_id + ' #comment-' + comment_id + ' .ticket-comment-body');
+                var parentText = bodyEl ? bodyEl.textContent.trim() : '';
                 if (parentText) {
-                    var editor = $('textarea[name="text"]', form);
-                    var quote = '<blockquote>' + $('<div>').text(parentText).html() + '</blockquote>\n\n';
-                    editor.val(quote + editor.val());
+                    var encoder = document.createElement('div');
+                    encoder.textContent = parentText;
+                    var quote = '<blockquote>' + encoder.innerHTML + '</blockquote>\n\n';
+                    var editor = form.querySelector('textarea[name="text"]');
+                    editor.value = quote + editor.value;
                 }
             }
             if (typeof Tickets.StartPlupload != 'undefined') {
-                $(thread_id + ' #ticket-files-list .ticket-file').remove();
-                Tickets.Uploader.destroy();
+                Tickets._qsa(thread_id + ' #ticket-files-list .ticket-file').forEach(function (el) {
+                    el.remove();
+                });
+                if (Tickets.Uploader && Tickets.Uploader.destroy) {
+                    Tickets.Uploader.destroy();
+                }
                 Tickets.StartPlupload();
             }
 
-            var reply = $(thread_id + ' #comment-' + comment_id).find('.comment-reply').first();
-            form.insertAfter(reply).show();
-            $('a', reply).hide();
-            reply.parents('.ticket-comment').removeClass('ticket-comment-new');
+            var reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
+            form.parentNode.insertBefore(form, reply.nextSibling);
+            form.style.display = '';
+            Tickets._qsa('a', reply).forEach(function (link) {
+                link.style.display = 'none';
+            });
+            var ancestor = reply.parentElement;
+            while (ancestor) {
+                if (ancestor.classList && ancestor.classList.contains('ticket-comment')) {
+                    ancestor.classList.remove('ticket-comment-new');
+                    break;
+                }
+                ancestor = ancestor.parentElement;
+            }
 
-            $('#comment-editor', form).val('').focus();
+            var commentEditor = form.querySelector('#comment-editor');
+            if (commentEditor) {
+                commentEditor.value = '';
+                commentEditor.focus();
+            }
             return false;
         },
 
@@ -647,88 +872,126 @@ var Tickets = {
             }
             clearInterval(window.timer);
 
-            $(thread_id + ' #comment-new-link').hide();
+            var newLink = document.querySelector(thread_id + ' #comment-new-link');
+            if (newLink) {
+                newLink.style.display = 'none';
+            }
 
-            var form = $(thread_id + ' #comment-form');
-            $('.time', form).text('');
-            $(thread_id + ' .ticket-comment .comment-reply a:hidden').show();
+            var form = document.querySelector(thread_id + ' #comment-form');
+            var time = form.querySelector('.time');
+            if (time) {
+                time.textContent = '';
+            }
+            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+                link.style.display = '';
+            });
 
-            $(thread_id + ' #comment-preview-placeholder').hide();
-            $('input[name="parent"]', form).val(0);
-            $('input[name="id"]', form).val(0);
+            var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+            if (placeholder) {
+                placeholder.style.display = 'none';
+            }
+            form.querySelector('input[name="parent"]').value = 0;
+            form.querySelector('input[name="id"]').value = 0;
             if (typeof Tickets.StartPlupload != 'undefined') {
-                $(thread_id + ' #ticket-files-list .ticket-file').remove();
-                Tickets.Uploader.destroy();
+                Tickets._qsa(thread_id + ' #ticket-files-list .ticket-file').forEach(function (el) {
+                    el.remove();
+                });
+                if (Tickets.Uploader && Tickets.Uploader.destroy) {
+                    Tickets.Uploader.destroy();
+                }
                 Tickets.StartPlupload();
             }
-            $(form).insertAfter(thread_id + ' #comment-form-placeholder').show();
+            var formPlaceholder = document.querySelector(thread_id + ' #comment-form-placeholder');
+            formPlaceholder.parentNode.insertBefore(form, formPlaceholder.nextSibling);
+            form.style.display = '';
 
-            $('#comment-editor', form).val('');
-            if (focus) {
-                $('#comment-editor', form).focus();
+            var commentEditor = form.querySelector('#comment-editor');
+            if (commentEditor) {
+                commentEditor.value = '';
+                if (focus) {
+                    commentEditor.focus();
+                }
             }
             return false;
         },
 
         edit: function (comment_id) {
             var thread_id = Tickets.threadId('#comment-' + comment_id);
-            $(thread_id + ' #comment-new-link').show();
+            var newLink = document.querySelector(thread_id + ' #comment-new-link');
+            if (newLink) {
+                newLink.style.display = '';
+            }
 
-            var thread = $(thread_id + ' #comment-form [name="thread"]').val();
-            var form_key = $(thread_id + ' #comment-form [name="form_key"]').val();
-            $.post(TicketsConfig.actionUrl, {
-                action: "comment/get",
-                id: comment_id,
-                thread: thread,
-                form_key: form_key
-            }, function (response) {
+            var threadInput = document.querySelector(thread_id + ' #comment-form [name="thread"]');
+            var formKeyInput = document.querySelector(thread_id + ' #comment-form [name="form_key"]');
+            var thread = threadInput ? threadInput.value : '';
+            var form_key = formKeyInput ? formKeyInput.value : '';
+            Tickets.post({action: 'comment/get', id: comment_id, thread: thread, form_key: form_key}, function (response) {
                 if (!response.success) {
                     Tickets.Message.error(response.message);
-                }
-                else {
+                } else {
                     clearInterval(window.timer);
-                    $(thread_id + ' .ticket-comment .comment-reply a:hidden').show();
-                    var form = $(thread_id + ' #comment-form');
-                    $(thread_id + ' #comment-preview-placeholder').hide();
-                    $('input[name="parent"]', form).val(0);
-                    $('input[name="id"]', form).val(comment_id);
+                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+                        link.style.display = '';
+                    });
+                    var form = document.querySelector(thread_id + ' #comment-form');
+                    var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
+                    if (placeholder) {
+                        placeholder.style.display = 'none';
+                    }
+                    form.querySelector('input[name="parent"]').value = 0;
+                    form.querySelector('input[name="id"]').value = comment_id;
                     if (typeof Tickets.StartPlupload != 'undefined') {
-                        if ($(thread_id + ' .comment-form-files').length && response.data.files) {
-                            $(thread_id + ' .comment-form-files').html(response.data.files);
+                        var filesBox = document.querySelector(thread_id + ' .comment-form-files');
+                        if (filesBox && response.data.files) {
+                            filesBox.innerHTML = response.data.files;
                         }
-                        Tickets.Uploader.destroy();
+                        if (Tickets.Uploader && Tickets.Uploader.destroy) {
+                            Tickets.Uploader.destroy();
+                        }
                         Tickets.StartPlupload(comment_id);
                     }
 
-                    var reply = $(thread_id + ' #comment-' + comment_id).find('.comment-reply').first();
-                    var time_left = $('.time', form);
+                    var reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
+                    var timeLeft = form.querySelector('.time');
 
-                    time_left.text('');
-                    form.insertAfter(reply).show();
-                    $('a', reply).hide();
-
-                    $('#comment-editor', form).val(response.data.raw).focus();
-                    if (response.data.name) {
-                        $('[name="name"]', form).val(response.data.name);
+                    if (timeLeft) {
+                        timeLeft.textContent = '';
                     }
-                    if (response.data.email) {
-                        $('[name="email"]', form).val(response.data.email);
+                    reply.parentNode.insertBefore(form, reply.nextSibling);
+                    form.style.display = '';
+                    Tickets._qsa('a', reply).forEach(function (link) {
+                        link.style.display = 'none';
+                    });
+
+                    var commentEditor = form.querySelector('#comment-editor');
+                    commentEditor.value = response.data.raw || '';
+                    commentEditor.focus();
+                    var nameInput = form.querySelector('[name="name"]');
+                    if (response.data.name && nameInput) {
+                        nameInput.value = response.data.name;
+                    }
+                    var emailInput = form.querySelector('[name="email"]');
+                    if (response.data.email && emailInput) {
+                        emailInput.value = response.data.email;
                     }
 
                     var time = response.data.time;
                     window.timer = setInterval(function () {
                         if (time > 0) {
                             time -= 1;
-                            time_left.text(Tickets.utils.timer(time));
-                        }
-                        else {
+                            if (timeLeft) {
+                                timeLeft.textContent = Tickets.utils.timer(time);
+                            }
+                        } else {
                             clearInterval(window.timer);
-                            time_left.text('');
-                            //Tickets.forms.comment();
+                            if (timeLeft) {
+                                timeLeft.textContent = '';
+                            }
                         }
                     }, 1000);
                 }
-            }, 'json');
+            });
 
             return false;
         }
@@ -736,19 +999,20 @@ var Tickets = {
 
     utils: {
         timer: function (diff) {
-            days = Math.floor(diff / (60 * 60 * 24));
-            hours = Math.floor(diff / (60 * 60));
-            mins = Math.floor(diff / (60));
-            secs = Math.floor(diff);
+            var days = Math.floor(diff / (60 * 60 * 24));
+            var hours = Math.floor(diff / (60 * 60));
+            var mins = Math.floor(diff / (60));
+            var secs = Math.floor(diff);
 
-            dd = days;
-            hh = hours - days * 24;
-            mm = mins - hours * 60;
-            ss = secs - mins * 60;
+            var hh = hours - days * 24;
+            var mm = mins - hours * 60;
+            var ss = secs - mins * 60;
 
             var result = [];
 
-            if (hh > 0) result.push(hh ? this.addzero(hh) : '00');
+            if (hh > 0) {
+                result.push(hh ? this.addzero(hh) : '00');
+            }
             result.push(mm ? this.addzero(mm) : '00');
             result.push(ss ? this.addzero(ss) : '00');
 
@@ -760,32 +1024,90 @@ var Tickets = {
         },
 
         goto: function (id) {
-            $('html, body').animate({
-                scrollTop: $('#' + id).offset().top
-            }, 1000);
+            var el = id ? document.getElementById(id) : null;
+            if (el) {
+                el.scrollIntoView({behavior: 'smooth', block: 'start'});
+            }
         }
     }
 };
 
 
 Tickets.Message = {
-    success: function (message) {
-        if (message) {
-            $.jGrowl(message, {theme: 'tickets-message-success'});
+    _container: null,
+    _ensure: function () {
+        if (!this._container) {
+            var container = document.createElement('div');
+            container.id = 'tickets-messages';
+            container.setAttribute('aria-live', 'polite');
+            container.setAttribute('role', 'status');
+            document.body.appendChild(container);
+            this._container = container;
         }
+        return this._container;
+    },
+    _show: function (message, theme) {
+        if (!message) {
+            return;
+        }
+        var box = this._ensure();
+        var el = document.createElement('div');
+        el.className = 'tickets-message ' + theme;
+        // Server messages may legitimately contain <br/> (field error
+        // lists are joined with it); same trust level as jGrowl had.
+        el.innerHTML = message;
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'tickets-message-close';
+        close.textContent = '×';
+        close.setAttribute('aria-label', TicketsConfig.close_all_message || 'Close');
+        close.addEventListener('click', function () {
+            el.remove();
+            Tickets.Message._syncCloser();
+        });
+        el.appendChild(close);
+        box.appendChild(el);
+        setTimeout(function () {
+            if (el.parentNode) {
+                el.remove();
+            }
+            Tickets.Message._syncCloser();
+        }, 6000);
+        this._syncCloser();
+    },
+    _syncCloser: function () {
+        if (!this._container) {
+            return;
+        }
+        var closer = this._container.querySelector('.tickets-messages-close-all');
+        var toasts = this._container.querySelectorAll('.tickets-message').length;
+        if (toasts > 1 && !closer) {
+            closer = document.createElement('button');
+            closer.type = 'button';
+            closer.className = 'tickets-messages-close-all';
+            closer.textContent = TicketsConfig.close_all_message || 'Close all';
+            var self = this;
+            closer.addEventListener('click', function () {
+                self.close();
+            });
+            this._container.appendChild(closer);
+        } else if (toasts <= 1 && closer) {
+            closer.remove();
+        }
+    },
+    success: function (message) {
+        this._show(message, 'tickets-message-success');
     },
     error: function (message) {
-        if (message) {
-            $.jGrowl(message, {theme: 'tickets-message-error'/*, sticky: true*/});
-        }
+        this._show(message, 'tickets-message-error');
     },
     info: function (message) {
-        if (message) {
-            $.jGrowl(message, {theme: 'tickets-message-info'});
-        }
+        this._show(message, 'tickets-message-info');
     },
     close: function () {
-        $.jGrowl('close');
+        if (this._container) {
+            this._container.innerHTML = '';
+        }
     }
 };
 
@@ -803,33 +1125,32 @@ Tickets.Vote = {
             negative: 'negative'
         },
         vote: function (link, id, value) {
-            link = $(link);
-            var parent = link.parent();
+            var parent = link.parentElement;
             var options = this.options;
-            var rating = parent.find('.' + options.rating);
-            if (parent.hasClass(options.inactive)) {
+            var rating = parent.querySelector('.' + options.rating);
+            if (parent.classList.contains(options.inactive)) {
                 return false;
             }
 
-            $.post(TicketsConfig.actionUrl, {action: 'comment/vote', id: id, value: value}, function (response) {
+            Tickets.post({action: 'comment/vote', id: id, value: value}, function (response) {
                 if (response.success) {
-                    link.addClass(options.voted);
-                    parent.removeClass(options.active).addClass(options.inactive);
-                    parent.find('.' + options.vote);
-                    rating.text(response.data.rating).attr('title', response.data.title);
-
-                    rating.removeClass(options.positive + ' ' + options.negative);
-                    if (response.data.status == 1) {
-                        rating.addClass(options.positive);
+                    link.classList.add(options.voted);
+                    parent.classList.remove(options.active);
+                    parent.classList.add(options.inactive);
+                    if (rating) {
+                        rating.textContent = response.data.rating;
+                        rating.setAttribute('title', response.data.title);
+                        rating.classList.remove(options.positive, options.negative);
+                        if (response.data.status == 1) {
+                            rating.classList.add(options.positive);
+                        } else if (response.data.status == -1) {
+                            rating.classList.add(options.negative);
+                        }
                     }
-                    else if (response.data.status == -1) {
-                        rating.addClass(options.negative);
-                    }
-                }
-                else {
+                } else {
                     Tickets.Message.error(response.message);
                 }
-            }, 'json');
+            });
 
             return true;
         }
@@ -845,33 +1166,33 @@ Tickets.Vote = {
             negative: 'negative'
         },
         vote: function (link, id, value) {
-            link = $(link);
-            var parent = link.parent();
+            var parent = link.parentElement;
             var options = this.options;
-            var rating = parent.find('.' + options.rating);
-            if (parent.hasClass(options.inactive)) {
+            var rating = parent.querySelector('.' + options.rating);
+            if (parent.classList.contains(options.inactive)) {
                 return false;
             }
 
-            $.post(TicketsConfig.actionUrl, {action: 'ticket/vote', id: id, value: value}, function (response) {
+            Tickets.post({action: 'ticket/vote', id: id, value: value}, function (response) {
                 if (response.success) {
-                    link.addClass(options.voted);
-                    parent.removeClass(options.active).addClass(options.inactive);
-                    parent.find('.' + options.vote);
-                    rating.text(response.data.rating).attr('title', response.data.title).removeClass(options.vote);
-
-                    rating.removeClass(options.positive + ' ' + options.negative);
-                    if (response.data.status == 1) {
-                        rating.addClass(options.positive);
+                    link.classList.add(options.voted);
+                    parent.classList.remove(options.active);
+                    parent.classList.add(options.inactive);
+                    if (rating) {
+                        rating.textContent = response.data.rating;
+                        rating.setAttribute('title', response.data.title);
+                        rating.classList.remove(options.vote);
+                        rating.classList.remove(options.positive, options.negative);
+                        if (response.data.status == 1) {
+                            rating.classList.add(options.positive);
+                        } else if (response.data.status == -1) {
+                            rating.classList.add(options.negative);
+                        }
                     }
-                    else if (response.data.status == -1) {
-                        rating.addClass(options.negative);
-                    }
-                }
-                else {
+                } else {
                     Tickets.Message.error(response.message);
                 }
-            }, 'json');
+            });
 
             return true;
         }
@@ -884,21 +1205,18 @@ Tickets.Star = {
         options: {
             stared: 'stared',
             unstared: 'unstared'
-            //,count: 'ticket-comment-star-count'
         },
         star: function (link, id, value) {
-            link = $(link);
             var options = this.options;
-            var parent = link.parent();
 
-            $.post(TicketsConfig.actionUrl, {action: 'comment/star', id: id}, function (response) {
+            Tickets.post({action: 'comment/star', id: id}, function (response) {
                 if (response.success) {
-                    link.toggleClass(options.stared).toggleClass(options.unstared);
-                }
-                else {
+                    link.classList.toggle(options.stared);
+                    link.classList.toggle(options.unstared);
+                } else {
                     Tickets.Message.error(response.message);
                 }
-            }, 'json');
+            });
 
             return true;
         }
@@ -910,19 +1228,20 @@ Tickets.Star = {
             count: 'ticket-star-count'
         },
         star: function (link, id, value) {
-            link = $(link);
             var options = this.options;
-            var count = link.parent().find('.' + this.options.count);
+            var count = link.parentElement.querySelector('.' + this.options.count);
 
-            $.post(TicketsConfig.actionUrl, {action: 'ticket/star', id: id}, function (response) {
+            Tickets.post({action: 'ticket/star', id: id}, function (response) {
                 if (response.success) {
-                    link.toggleClass(options.stared).toggleClass(options.unstared);
-                    count.text(response.data.stars);
-                }
-                else {
+                    link.classList.toggle(options.stared);
+                    link.classList.toggle(options.unstared);
+                    if (count) {
+                        count.textContent = response.data.stars;
+                    }
+                } else {
                     Tickets.Message.error(response.message);
                 }
-            }, 'json');
+            });
 
             return true;
         }
@@ -932,7 +1251,8 @@ Tickets.Star = {
 
 
 Tickets.threadId = function (el) {
-    var id = $(el).closest('.comments-thread').attr('id');
+    var holder = el && el.closest ? el.closest('.comments-thread') : null;
+    var id = holder ? holder.id : '';
     if (!id) {
         return '';
     }
@@ -946,59 +1266,91 @@ Tickets.tpanel = {
     class_new: 'ticket-comment-new',
 
     root: function (thread_id) {
-        return thread_id ? $(thread_id) : $('.comments-thread');
+        return thread_id ? document.querySelector(thread_id) : document.querySelector('.comments-thread');
+    },
+
+    _roots: function (thread_id) {
+        if (thread_id) {
+            var root = document.querySelector(thread_id);
+            return root ? [root] : [];
+        }
+        return Tickets._qsa('.comments-thread');
     },
 
     initialize: function () {
         if (TicketsConfig.tpanel) {
-            this.root('').find(this.wrapper).show();
+            Tickets._qsa(this.wrapper).forEach(function (el) {
+                el.style.display = '';
+            });
             this.stop('');
         }
 
-        $(document).on('click', '.comments-thread ' + this.refresh, function () {
-            var thread_id = Tickets.threadId(this);
-            Tickets.tpanel.root(thread_id).find('.' + Tickets.tpanel.class_new).removeClass(Tickets.tpanel.class_new);
+        document.addEventListener('click', function (event) {
+            var refreshEl = event.target.closest ? event.target.closest('.comments-thread ' + Tickets.tpanel.refresh) : null;
+            if (!refreshEl) {
+                return;
+            }
+            var thread_id = Tickets.threadId(refreshEl);
+            Tickets._qsa('.' + Tickets.tpanel.class_new, Tickets.tpanel.root(thread_id)).forEach(function (el) {
+                el.classList.remove(Tickets.tpanel.class_new);
+            });
             Tickets.comment.getlist(thread_id);
         });
 
-        $(document).on('click', '.comments-thread ' + this.new_comments, function () {
-            var thread_id = Tickets.threadId(this);
-            var elem = Tickets.tpanel.root(thread_id).find('.' + Tickets.tpanel.class_new + ':first');
-            if (!elem.length) {
+        document.addEventListener('click', function (event) {
+            var newEl = event.target.closest ? event.target.closest('.comments-thread ' + Tickets.tpanel.new_comments) : null;
+            if (!newEl) {
                 return;
             }
-            $('html, body').animate({
-                scrollTop: elem.offset().top
-            }, 1000, 'linear', function () {
-                elem.removeClass(Tickets.tpanel.class_new);
-            });
-
-            var count = parseInt($(this).text(), 10);
-            if (count > 1) {
-                $(this).text(count - 1);
+            var thread_id = Tickets.threadId(newEl);
+            var elem = Tickets.tpanel.root(thread_id).querySelector('.' + Tickets.tpanel.class_new);
+            if (!elem) {
+                return;
             }
-            else {
-                $(this).text('').hide();
+            elem.scrollIntoView({behavior: 'smooth', block: 'start'});
+            setTimeout(function () {
+                elem.classList.remove(Tickets.tpanel.class_new);
+            }, 1000);
+
+            var count = parseInt(newEl.textContent, 10);
+            if (count > 1) {
+                newEl.textContent = count - 1;
+            } else {
+                newEl.textContent = '';
+                newEl.style.display = 'none';
             }
         });
     },
 
     start: function (thread_id) {
         thread_id = thread_id || '';
-        this.root(thread_id).find(this.refresh).addClass('loading');
+        this._roots(thread_id).forEach(function (root) {
+            var refresh = root.querySelector(Tickets.tpanel.refresh);
+            if (refresh) {
+                refresh.classList.add('loading');
+            }
+        });
     },
 
     stop: function (thread_id) {
         thread_id = thread_id || '';
-        var root = this.root(thread_id);
-        var count = root.find('.' + this.class_new).length;
-        if (count > 0) {
-            root.find(this.new_comments).text(count).show();
-        }
-        else {
-            root.find(this.new_comments).hide();
-        }
-        root.find(this.refresh).removeClass('loading');
+        var self = this;
+        this._roots(thread_id).forEach(function (root) {
+            var count = root.querySelectorAll('.' + self.class_new).length;
+            var badge = root.querySelector(self.new_comments);
+            if (badge) {
+                if (count > 0) {
+                    badge.textContent = count;
+                    badge.style.display = '';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+            var refresh = root.querySelector(self.refresh);
+            if (refresh) {
+                refresh.classList.remove('loading');
+            }
+        });
     }
 
 };

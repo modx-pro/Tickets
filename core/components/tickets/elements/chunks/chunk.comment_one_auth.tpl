@@ -15,10 +15,10 @@
             <span class="ticket-comment-rating[[+can_vote]][[+cant_vote]]">
                 <span class="rating[[+rating_positive]][[+rating_negative]]"
                       title="[[%ticket_rating_total]] [[+rating_total]]: ↑[[+rating_plus]] [[%ticket_rating_and]] ↓[[+rating_minus]]">[[+rating]]</span>
-                <span class="vote plus[[+voted_plus]]" title="[[%ticket_like]]"><i
-                            class="glyphicon glyphicon-arrow-up"></i></span>
-                <span class="vote minus[[+voted_minus]]" title="[[%ticket_dislike]]"><i
-                            class="glyphicon glyphicon-arrow-down"></i></span>
+                <button type="button" class="vote plus[[+voted_plus]]" title="[[%ticket_like]]" aria-label="[[%ticket_like]]"><i
+                            class="glyphicon glyphicon-arrow-up"></i></button>
+                <button type="button" class="vote minus[[+voted_minus]]" title="[[%ticket_dislike]]" aria-label="[[%ticket_dislike]]"><i
+                            class="glyphicon glyphicon-arrow-down"></i></button>
             </span>
         </div>
         <div class="ticket-comment-text">
@@ -44,5 +44,5 @@
 <!--tickets_guest  ticket-comment-guest-->
 <!--tickets_has_parent <span class="ticket-comment-up"><a href="[[+url]]#comment-[[+parent]]" data-id="[[+id]]" data-parent="[[+parent]]">&uarr;</a></span>-->
 <!--tickets_can_star  active-->
-<!--tickets_stared <i class="glyphicon glyphicon-star stared star"></i>-->
-<!--tickets_unstared <i class="glyphicon glyphicon-star unstared star"></i>-->
+<!--tickets_stared <button type="button" class="stared star" aria-label="[[%ticket_author_stars]]"><i class="glyphicon glyphicon-star"></i></button>-->
+<!--tickets_unstared <button type="button" class="unstared star" aria-label="[[%ticket_author_stars]]"><i class="glyphicon glyphicon-star"></i></button>-->

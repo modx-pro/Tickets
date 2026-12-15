@@ -1,13 +1,17 @@
-Tickets.StartPlupload = function(comment_id = 0) {
-    var form = $('#comment-form');
-    if (!form.length) {
-        form = $('#ticketForm');
+/**
+ * Ticket/comment file uploads (plupload HTML5 runtime only, no
+ * Flash/Silverlight — #258). Vanilla DOM; posts go through
+ * Tickets.post() from default.js.
+ */
+Tickets.StartPlupload = function (comment_id = 0) {
+    var form = document.getElementById('comment-form');
+    if (!form) {
+        form = document.getElementById('ticketForm');
     }
     Tickets.Uploader = new plupload.Uploader({
-        runtimes: 'html5,flash,silverlight,html4',
+        runtimes: 'html5',
 
         browse_button: 'ticket-files-select',
-        //upload_button: document.getElementById('ticket-files-upload'),
         container: 'ticket-files-container',
         filelist: 'ticket-files-list',
         progress: 'ticket-files-progress',
@@ -17,9 +21,11 @@ Tickets.StartPlupload = function(comment_id = 0) {
         form: form,
 
         multipart_params: {
-            action: $('#ticket-files-container').data('action') || 'ticket/file/upload',
-            tid: form.find('[name="tid"]').val(),
-            form_key: form.find('[name="form_key"]').val(),
+            action: (document.getElementById('ticket-files-container') || {}).dataset
+                ? document.getElementById('ticket-files-container').dataset.action || 'ticket/file/upload'
+                : 'ticket/file/upload',
+            tid: form ? (form.querySelector('[name="tid"]') || {}).value : undefined,
+            form_key: form ? (form.querySelector('[name="form_key"]') || {}).value : undefined,
             csrf_token: TicketsConfig.csrfToken || '',
             ctx: TicketsConfig.ctx || 'web'
         },
@@ -40,91 +46,114 @@ Tickets.StartPlupload = function(comment_id = 0) {
             height: TicketsConfig.source.height || 1080
         },
 
-        flash_swf_url: TicketsConfig.jsUrl + 'web/lib/plupload/js/Moxie.swf',
-        silverlight_xap_url: TicketsConfig.jsUrl + 'web/lib/plupload/js/Moxie.xap',
-
         init: {
             Init: function () {
                 if (this.runtime == 'html5') {
-                    var element = $(this.settings.drop_element);
-                    element.addClass('droppable');
-                    element.on('dragover', function () {
-                        if (!element.hasClass('dragover')) {
-                            element.addClass('dragover');
-                        }
+                    var element = document.getElementById(this.settings.drop_element);
+                    if (!element) {
+                        return;
+                    }
+                    element.classList.add('droppable');
+                    element.addEventListener('dragover', function () {
+                        element.classList.add('dragover');
                     });
-                    element.on('dragleave drop', function () {
-                        element.removeClass('dragover');
+                    element.addEventListener('dragleave', function () {
+                        element.classList.remove('dragover');
+                    });
+                    element.addEventListener('drop', function () {
+                        element.classList.remove('dragover');
                     });
                 }
             },
 
             PostInit: function (up) {
-                var element = $('#'+this.settings.filelist);
+                var element = document.getElementById(this.settings.filelist);
                 var actionUrl = this.settings.url;
-                element.sortable({
-                sort: true,
-                draggable: ".ticket-file",
-                ghostClass: "ticket-ghost-state-highlight",
-                animation: 150,
-                onUpdate: function( event ) {
-                    var rank = {};
-                    element.find('.ticket-file').each(function(i){
-                        rank[i] = $(this).data('id');
-                    });
+                if (typeof window.Sortable === 'function') {
+                    window.Sortable.create(element, {
+                        draggable: '.ticket-file',
+                        ghostClass: 'ticket-ghost-state-highlight',
+                        animation: 150,
+                        onUpdate: function () {
+                            var rank = {};
+                            Array.prototype.forEach.call(element.querySelectorAll('.ticket-file'), function (item, i) {
+                                rank[i] = item.dataset.id;
+                            });
 
-                    var data = {
-                        action: 'ticket/file/sort'
-                        , rank: rank
-                    };
-
-                    $.post(actionUrl, data, function(response) {
-                        if (!response.success) {
-                            Tickets.Message.error(response.message);
+                            Tickets.post({action: 'ticket/file/sort', rank: rank}, function (response) {
+                                if (!response.success) {
+                                    Tickets.Message.error(response.message);
+                                }
+                            });
                         }
-                    }, 'json');
+                    });
                 }
-                });
             },
 
             FilesAdded: function (up) {
-                this.settings.form.find('[type="submit"]').attr('disabled', true);
+                var submit = this.settings.form.querySelector('[type="submit"]');
+                if (submit) {
+                    submit.disabled = true;
+                }
                 up.start();
             },
 
             UploadProgress: function (up) {
-                $(up.settings.browse_button).hide();
-                $('#' + up.settings.progress).show();
-                $('#' + up.settings.progress_count).text((up.total.uploaded + 1) + ' / ' + up.files.length);
-                $('#' + up.settings.progress_percent).text(up.total.percent + '%');
-                $('#' + up.settings.progress_bar).css('width', up.total.percent + '%');
+                var browse = document.getElementById(up.settings.browse_button);
+                if (browse) {
+                    browse.style.display = 'none';
+                }
+                var progress = document.getElementById(up.settings.progress);
+                var progressCount = document.getElementById(up.settings.progress_count);
+                var progressBar = document.getElementById(up.settings.progress_bar);
+                if (progress) {
+                    progress.style.display = '';
+                }
+                if (progressCount) {
+                    progressCount.textContent = (up.total.uploaded + 1) + ' / ' + up.files.length;
+                }
+                if (progressBar) {
+                    progressBar.textContent = up.total.percent + '%';
+                    progressBar.style.width = up.total.percent + '%';
+                }
             },
 
             FileUploaded: function (up, file, response) {
-                response = $.parseJSON(response.response);
-                if (response.success) {
-                    // Successful action
-                    var files = $('#' + up.settings.filelist);
-                    var clearfix = files.find('.clearfix');
-                    if (clearfix.length != 0) {
-                        $(response.data).insertBefore(clearfix);
-                    }
-                    else {
-                        files.append(response.data);
-                    }
-
+                var parsed;
+                try {
+                    parsed = JSON.parse(response.response);
+                } catch (e) {
+                    Tickets.Message.error('');
+                    return;
                 }
-                else {
-                    Tickets.Message.error(response.message);
+                if (parsed.success) {
+                    var files = document.getElementById(up.settings.filelist);
+                    var clearfix = files.querySelector('.clearfix');
+                    if (clearfix) {
+                        clearfix.insertAdjacentHTML('beforebegin', parsed.data);
+                    } else {
+                        files.insertAdjacentHTML('beforeend', parsed.data);
+                    }
+                } else {
+                    Tickets.Message.error(parsed.message);
                 }
             },
 
             UploadComplete: function (up) {
-                $(up.settings.browse_button).show();
-                $('#' + up.settings.progress).hide();
+                var browse = document.getElementById(up.settings.browse_button);
+                var progress = document.getElementById(up.settings.progress);
+                if (browse) {
+                    browse.style.display = '';
+                }
+                if (progress) {
+                    progress.style.display = 'none';
+                }
                 up.total.reset();
                 up.splice();
-                this.settings.form.find('[type="submit"]').attr('disabled', false);
+                var submit = this.settings.form.querySelector('[type="submit"]');
+                if (submit) {
+                    submit.disabled = false;
+                }
             },
 
             Error: function (up, err) {
@@ -136,19 +165,23 @@ Tickets.StartPlupload = function(comment_id = 0) {
         Tickets.Uploader.settings.multipart_params.tid = comment_id;
     }
     Tickets.Uploader.init();
-}
+};
 
 Tickets.StartPlupload();
 
-$(document).on('change', '.ticket-file-description', function () {
-    var $this = $(this);
-    var $form = $this.parents('form');
-    var $parent = $this.parents('.ticket-file');
-    var id = $parent.data('id');
-    var form_key = $form.find('[name="form_key"]').val();
-    var desc = $.trim($this.val());
+document.addEventListener('change', function (event) {
+    var input = event.target.closest ? event.target.closest('.ticket-file-description') : null;
+    if (!input) {
+        return;
+    }
+    var form = input.closest('form');
+    var parent = input.closest('.ticket-file');
+    var id = parent ? parent.dataset.id : null;
+    var formKeyInput = form ? form.querySelector('[name="form_key"]') : null;
+    var form_key = formKeyInput ? formKeyInput.value : '';
+    var desc = input.value.trim();
 
-    $.post(TicketsConfig.actionUrl, {
+    Tickets.post({
         action: 'ticket/file/desc',
         id: id,
         desc: desc,
@@ -156,86 +189,70 @@ $(document).on('change', '.ticket-file-description', function () {
     }, function (response) {
         if (response.success) {
             if (response.data && response.data.description !== undefined) {
-                $this.val(response.data.description);
+                input.value = response.data.description;
             }
-            var title = $this.val() || $parent.find('.ticket-file-link').attr('title') || '';
-            $parent.find('.ticket-file-template a').attr('title', title);
-            $parent.find('.ticket-file-template img, .ticket-file-image').attr('alt', title);
-        }
-        else {
-            Tickets.Message.error(response.message);
-        }
-    }, 'json');
-    return false;
-});
-
-$(document).on('click', '.ticket-file-delete, .ticket-file-restore', function () {
-    var deleted = 'deleted';
-    var $this = $(this);
-    var $form = $this.parents('form');
-    var $parent = $this.parents('.ticket-file');
-    var id = $parent.data('id');
-    var form_key = $form.find('[name="form_key"]').val();
-
-    $.post(TicketsConfig.actionUrl, {action: 'ticket/file/delete', id: id, form_key: form_key}, function (response) {
-        if (response.success) {
-            if ($parent.hasClass(deleted)) {
-                $parent.removeClass(deleted)
+            var title = input.value || (parent.querySelector('.ticket-file-link') || {}).title || '';
+            var templateLink = parent.querySelector('.ticket-file-template a');
+            if (templateLink) {
+                templateLink.title = title;
             }
-            else {
-                $parent.addClass(deleted)
-            }
-        }
-        else {
-            Tickets.Message.error(response.message);
-        }
-    }, 'json');
-    return false;
-});
-
-$.fn.insertAtCaret = function (text) {
-    return this.each(function () {
-        if (document.selection && this.tagName == 'TEXTAREA') {
-            //IE textarea support
-            this.focus();
-            sel = document.selection.createRange();
-            sel.text = text;
-            this.focus();
-        } else if (this.selectionStart || this.selectionStart == '0') {
-            //MOZILLA/NETSCAPE support
-            startPos = this.selectionStart;
-            endPos = this.selectionEnd;
-            scrollTop = this.scrollTop;
-            this.value = this.value.substring(0, startPos) + text + this.value.substring(endPos, this.value.length);
-            this.focus();
-            this.selectionStart = startPos + text.length;
-            this.selectionEnd = startPos + text.length;
-            this.scrollTop = scrollTop;
+            parent.querySelectorAll('.ticket-file-template img, .ticket-file-image').forEach(function (img) {
+                img.alt = title;
+            });
         } else {
-            // IE input[type=text] and other browsers
-            this.value += text;
-            this.focus();
-            this.value = this.value; // forces cursor to end
+            Tickets.Message.error(response.message);
         }
     });
-};
+    event.preventDefault();
+});
 
-$(document).on('click', '.ticket-file-insert', function () {
-    var $this = $(this);
-    var $parent = $this.parents('.ticket-file');
-    var $text = $('[name="content"]');
-    var template = $parent.find('.ticket-file-template').html();
-    template = $.trim(template.replace(/^\n/g, '').replace(/\t{2}/g, '').replace(/\t$/g, ''));
-
-    $text.focus();
-    if (TicketsConfig.enable_editor > 0) {
-        $.markItUp({replaceWith: template});
-    } else {
-        var form = $('#comment-form');
-        if (form.length) {
-            var $text = $('[name="text"]');
-        }
-        $text.insertAtCaret(template);
+document.addEventListener('click', function (event) {
+    var toggle = event.target.closest ? event.target.closest('.ticket-file-delete, .ticket-file-restore') : null;
+    if (!toggle) {
+        return;
     }
-    return false;
+    var deletedClass = 'deleted';
+    var form = toggle.closest('form');
+    var parent = toggle.closest('.ticket-file');
+    var id = parent ? parent.dataset.id : null;
+    var formKeyInput = form ? form.querySelector('[name="form_key"]') : null;
+    var form_key = formKeyInput ? formKeyInput.value : '';
+
+    Tickets.post({action: 'ticket/file/delete', id: id, form_key: form_key}, function (response) {
+        if (response.success) {
+            parent.classList.toggle(deletedClass);
+        } else {
+            Tickets.Message.error(response.message);
+        }
+    });
+    event.preventDefault();
+});
+
+document.addEventListener('click', function (event) {
+    var toggle = event.target.closest ? event.target.closest('.ticket-file-insert') : null;
+    if (!toggle) {
+        return;
+    }
+    var parent = toggle.closest('.ticket-file');
+    var text = parent ? parent.querySelector('[name="content"]') : null;
+    if (!text) {
+        text = document.querySelector('[name="content"]');
+    }
+    var templateEl = parent ? parent.querySelector('.ticket-file-template') : null;
+    var template = templateEl ? templateEl.innerHTML.trim().replace(/^\n/, '').replace(/\t{2}/g, '').replace(/\t$/, '') : '';
+
+    var commentForm = document.getElementById('comment-form');
+    if (commentForm) {
+        text = commentForm.querySelector('[name="text"]');
+    }
+    if (!text) {
+        return;
+    }
+    text.focus();
+    if (TicketsConfig.enable_editor > 0 && window.TicketsEditor) {
+        TicketsEditor.insert(text, template);
+    } else if (window.TicketsEditor) {
+        TicketsEditor.insertAtCaret(text, template);
+    }
+    event.preventDefault();
 });
