@@ -150,6 +150,22 @@ class SmokeSnippetsTest extends ModxTestCase
             )),
         );
         fwrite(STDERR, "\nDEBUG fixture: " . json_encode($fields) . "\n");
+        $pdoFetch = self::$modx->getService('pdoFetch');
+        $directChunk = $pdoFetch ? $pdoFetch->getChunk('tpl.Tickets.list.row', array(
+            'id' => $this->ticketId,
+            'pagetitle' => '__test_smoke_ticket',
+        )) : null;
+        $snippetFast0 = (string)$this->runTicketsSnippet('getTickets', array(
+            'parents' => $this->sectionId,
+            'fastMode' => 0,
+        ));
+        $snippetDefault = (string)$this->runTicketsSnippet('getTickets', array(
+            'parents' => $this->sectionId,
+        ));
+        fwrite(STDERR, "\nDEBUG render: directChunkLen=" . strlen((string)$directChunk)
+            . " snippetFast0Len=" . strlen($snippetFast0)
+            . " snippetDefaultLen=" . strlen($snippetDefault)
+            . " directHead=" . substr((string)$directChunk, 0, 80) . "\n");
         $this->assertSame('Ticket', $ticket->get('class_key'));
     }
 
