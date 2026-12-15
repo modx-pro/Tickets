@@ -11,7 +11,7 @@ Tickets is a blogging system with threaded comments for [MODX Revolution](https:
 
 **Documentation:** [docs.modx.pro/components/tickets](https://docs.modx.pro/components/tickets/) · **Package:** [modstore.pro](https://modstore.pro/packages/users/tickets)
 
-Current release: **1.14.2-pl** (2026-12-04) — security patch: mandatory Jevix sanitization of comments in public processors. This line targets MODX 2.x only; a MODX 3 port is planned separately (see issue tracker).
+Current release: **1.14.3-pl** (2026-12-15) — security & correctness patch: hardened file uploads, fail-closed Jevix sanitization on all save paths, server-side comment publication rules, disclosure/SQL-injection/CSRF fixes, MySQL 8 compatibility. This line targets MODX 2.x only; a MODX 3 port is planned separately (see issue tracker).
 
 ## Contents
 
