@@ -672,7 +672,7 @@ class Tickets
                 $this->sendCommentMails($comment);
             }
 
-            $data = array();
+            $data = array('id' => isset($comment['id']) ? (int)$comment['id'] : 0);
             $data['captcha'] = empty($comment['createdby']) && !empty($this->config['enableCaptcha'])
                 ? $this->modx->lexicon('ticket_comment_captcha', $this->getCaptcha())
                 : '';
