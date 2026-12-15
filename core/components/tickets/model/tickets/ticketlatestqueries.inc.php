@@ -20,18 +20,18 @@ if (!function_exists('tickets_ticket_latest_thread_first')) {
     function tickets_ticket_latest_thread_first($ticketSelect, $commentSelect)
     {
         return array(
-            'class' => 'TicketThread',
+            'class' => 'tickets\Model\TicketThread',
             'where' => array(
                 'TicketThread.deleted' => 0,
                 'TicketThread.comment_last:>' => 0,
             ),
             'innerJoin' => array(
                 'Ticket' => array(
-                    'class' => 'Ticket',
+                    'class' => 'tickets\Model\Ticket',
                     'on' => '`Ticket`.`id` = `TicketThread`.`resource`',
                 ),
                 'TicketComment' => array(
-                    'class' => 'TicketComment',
+                    'class' => 'tickets\Model\TicketComment',
                     'on' => '`TicketComment`.`id` = `TicketThread`.`comment_last` AND `TicketComment`.`deleted` = 0',
                 ),
             ),
@@ -56,17 +56,17 @@ if (!function_exists('tickets_ticket_latest_user_comments')) {
     function tickets_ticket_latest_user_comments($ticketSelect, $commentSelect)
     {
         return array(
-            'class' => 'TicketComment',
+            'class' => 'tickets\Model\TicketComment',
             'where' => array(
                 'TicketComment.deleted' => 0,
             ),
             'innerJoin' => array(
                 'Thread' => array(
-                    'class' => 'TicketThread',
+                    'class' => 'tickets\Model\TicketThread',
                     'on' => '`TicketComment`.`thread` = `Thread`.`id` AND `Thread`.`deleted` = 0',
                 ),
                 'Ticket' => array(
-                    'class' => 'Ticket',
+                    'class' => 'tickets\Model\Ticket',
                     'on' => '`Ticket`.`id` = `Thread`.`resource`',
                 ),
             ),

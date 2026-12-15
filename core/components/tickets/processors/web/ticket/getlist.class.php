@@ -1,20 +1,22 @@
 <?php
 
-class TicketGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Web\Ticket;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
     public $objectType = 'Ticket';
-    public $classKey = 'Ticket';
+    public $classKey = 'tickets\Model\Ticket';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'createdon';
     public $defaultSortDirection = 'DESC';
 
 
     /**
-     * @param xPDOQuery $c
+     * @param \xPDO\Om\xPDOQuery $c
      *
-     * @return xPDOQuery
+     * @return \xPDO\Om\xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
         if ($parents = $this->getProperty('parents')) {
             if (!is_array($parents)) {
@@ -24,7 +26,7 @@ class TicketGetListProcessor extends modObjectGetListProcessor
         }
 
         $c->where(array(
-            'class_key' => 'Ticket',
+            'class_key' => 'tickets\Model\Ticket',
             'published' => 1,
             'deleted' => 0,
         ));
@@ -33,5 +35,3 @@ class TicketGetListProcessor extends modObjectGetListProcessor
     }
 
 }
-
-return 'TicketGetListProcessor';

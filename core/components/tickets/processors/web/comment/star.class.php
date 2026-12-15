@@ -1,8 +1,11 @@
 <?php
 
-class CommentStarProcessor extends modObjectProcessor
+namespace Tickets\Processors\Web\Comment;
+
+class Star extends \MODX\Revolution\Processors\ModelProcessor
 {
-    public $classKey = 'TicketStar';
+    public $objectType = 'TicketStar';
+    public $classKey = 'tickets\Model\TicketStar';
     public $permission = 'comment_star';
 
 
@@ -26,18 +29,18 @@ class CommentStarProcessor extends modObjectProcessor
     {
         $id = (int)$this->getProperty('id');
 
-        /** @var TicketComment $object */
-        if (!$object = $this->modx->getObject('TicketComment', $id)) {
+        /** @var \tickets\Model\TicketComment $object */
+        if (!$object = $this->modx->getObject('tickets\Model\TicketComment', $id)) {
             return $this->failure($this->modx->lexicon('ticket_comment_err_id', compact('id')));
         }
 
         $data = array(
             'id' => $id,
-            'class' => 'TicketComment',
+            'class' => 'tickets\Model\TicketComment',
             'createdby' => $this->modx->user->id,
         );
 
-        /** @var TicketStar $star */
+        /** @var \tickets\Model\TicketStar $star */
         if ($star = $this->modx->getObject($this->classKey, $data)) {
             $event = $this->modx->invokeEvent('OnBeforeCommentUnStar', array(
                 $this->objectType => &$star,
@@ -74,11 +77,9 @@ class CommentStarProcessor extends modObjectProcessor
                 'object' => &$star,
             ));
         }
-        $stars = $this->modx->getCount('TicketStar', array('id' => $id, 'class' => 'TicketComment'));
+        $stars = $this->modx->getCount('tickets\Model\TicketStar', array('id' => $id, 'class' => 'tickets\Model\TicketComment'));
 
         return $this->success('', array('stars' => $stars));
     }
 
 }
-
-return 'CommentStarProcessor';

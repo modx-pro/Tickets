@@ -1,16 +1,18 @@
 <?php
 
-class TicketCommentVoteProcessor extends modObjectCreateProcessor
+namespace Tickets\Processors\Web\Comment;
+
+class Vote extends \MODX\Revolution\Processors\Model\CreateProcessor
 {
-    /** @var TicketVote $object */
+    /** @var \tickets\Model\TicketVote $object */
     public $object;
     public $objectType = 'TicketVote';
-    public $classKey = 'TicketVote';
+    public $classKey = 'tickets\Model\TicketVote';
     public $languageTopics = array('tickets:default');
     public $beforeSaveEvent = 'OnBeforeCommentVote';
     public $afterSaveEvent = 'OnCommentVote';
     public $permission = 'comment_vote';
-    /** @var TicketComment $comment */
+    /** @var \tickets\Model\TicketComment $comment */
     private $comment;
 
 
@@ -23,12 +25,12 @@ class TicketCommentVoteProcessor extends modObjectCreateProcessor
 
         if (!$this->modx->user->isAuthenticated($this->modx->context->key)) {
             return $this->modx->lexicon('permission_denied');
-        } elseif (!$this->comment = $this->modx->getObject('TicketComment', compact('id'))) {
+        } elseif (!$this->comment = $this->modx->getObject('tickets\Model\TicketComment', compact('id'))) {
             return $this->modx->lexicon('ticket_comment_err_comment');
         } elseif ($this->comment->createdby == $this->modx->user->id) {
             return $this->modx->lexicon('ticket_comment_err_vote_own');
         } elseif ($this->modx->getCount($this->classKey,
-            array('id' => $id, 'createdby' => $this->modx->user->get('id'), 'class' => 'TicketComment'))
+            array('id' => $id, 'createdby' => $this->modx->user->get('id'), 'class' => 'tickets\Model\TicketComment'))
         ) {
             return $this->modx->lexicon('ticket_comment_err_vote_already');
         }
@@ -42,11 +44,11 @@ class TicketCommentVoteProcessor extends modObjectCreateProcessor
      */
     public function beforeSave()
     {
-        /** @var TicketThread $thread */
+        /** @var \tickets\Model\TicketThread $thread */
         if ($thread = $this->comment->getOne('Thread')) {
-            /** @var Ticket $ticket */
+            /** @var \tickets\Model\Ticket $ticket */
             if ($ticket = $thread->getOne('Ticket')) {
-                /** @var TicketsSection $section */
+                /** @var \tickets\Model\TicketsSection $section */
                 if ($section = $ticket->getOne('Section')) {
                     $ratings = $section->getProperties('ratings');
                     if (isset($ratings['days_comment_vote']) && $ratings['days_comment_vote'] !== '') {
@@ -69,7 +71,7 @@ class TicketCommentVoteProcessor extends modObjectCreateProcessor
 
         $this->object->set('id', $this->comment->get('id'));
         $this->object->set('owner', $this->comment->get('createdby'));
-        $this->object->set('class', 'TicketComment');
+        $this->object->set('class', 'tickets\Model\TicketComment');
         $this->object->set('value', $value);
         $this->object->set('ip', $ip['ip']);
         $this->object->set('createdon', date('Y-m-d H:i:s'));
@@ -90,5 +92,3 @@ class TicketCommentVoteProcessor extends modObjectCreateProcessor
     }
 
 }
-
-return 'TicketCommentVoteProcessor';

@@ -1,8 +1,7 @@
 <?php
 /** @var array $scriptProperties */
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 if (!$Tickets->authenticated) {
@@ -33,7 +32,7 @@ $data = array();
 if (!empty($tid)) {
     $tplWrapper = $tplFormUpdate;
     /** @var Ticket $ticket */
-    if ($ticket = $modx->getObject('Ticket', array('class_key' => 'Ticket', 'id' => $tid))) {
+    if ($ticket = $modx->getObject('tickets\Model\Ticket', array('class_key' => 'tickets\Model\Ticket', 'id' => $tid))) {
         if ($ticket->get('createdby') != $modx->user->id && !$modx->hasPermission('edit_document')) {
             return $modx->lexicon('ticket_err_wrong_user');
         }
@@ -41,7 +40,7 @@ if (!empty($tid)) {
         $allowedFields = array_map('trim', explode(',', $scriptProperties['allowedFields']));
         $allowedFields = array_unique(array_merge($allowedFields, array('parent', 'pagetitle', 'content')));
 
-        $fields = array_keys($modx->getFieldMeta('Ticket'));
+        $fields = array_keys($modx->getFieldMeta('tickets\Model\Ticket'));
         foreach ($allowedFields as $field) {
             $value = in_array($field, $fields)
                 ? $ticket->get($field)
@@ -74,7 +73,7 @@ if (!empty($tid)) {
 // Get available sections for ticket create
 $data['sections'] = '';
 /** @var modProcessorResponse $response */
-$response = $Tickets->runProcessor('web/section/getlist', array(
+$response = $Tickets->runProcessor('Tickets\Processors\Web\Section\GetList', array(
     'parents' => $scriptProperties['parents'],
     'resources' => $scriptProperties['resources'],
     'exclude' => $modx->getOption('exclude', $scriptProperties, ''),
@@ -106,8 +105,8 @@ if (!empty($response['results'])) {
 }
 
 if (!empty($allowFiles)) {
-    $q = $modx->newQuery('TicketFile');
-    $q->where(array('class' => 'Ticket'));
+    $q = $modx->newQuery('tickets\Model\TicketFile');
+    $q->where(array('class' => 'tickets\Model\Ticket'));
     if (!empty($tid)) {
         $q->andCondition(array('parent' => $tid, 'createdby' => $modx->user->id), null, 1);
     } else {
@@ -115,7 +114,7 @@ if (!empty($allowFiles)) {
     }
     $q->sortby('rank', 'ASC');
     $q->sortby('createdon', 'ASC');
-    $collection = $modx->getIterator('TicketFile', $q);
+    $collection = $modx->getIterator('tickets\Model\TicketFile', $q);
     $files = '';
     /** @var TicketFile $item */
     foreach ($collection as $item) {
@@ -134,8 +133,8 @@ if (!empty($allowFiles)) {
     $data['files'] = $Tickets->getChunk($tplFiles, array(
         'files' => $files,
     ));
-    /** @var modMediaSource $source */
-    if ($source = $modx->getObject('sources.modMediaSource', array('id' => $source))) {
+    /** @var \MODX\Revolution\Sources\modMediaSource $source */
+    if ($source = $modx->getObject('MODX\Revolution\Sources\modMediaSource', array('id' => $source))) {
         $properties = $source->getPropertyList();
         $config = array(
             'size' => !empty($properties['maxUploadSize'])

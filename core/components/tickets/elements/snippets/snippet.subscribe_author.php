@@ -1,8 +1,7 @@
 <?php
 /** @var array $scriptProperties */
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 
 if (!$Tickets->authenticated || empty($scriptProperties['createdby'])) {
     return '';
@@ -13,7 +12,7 @@ if (!empty($scriptProperties['TicketsInit'])) {
 }
 
 $subscribed = 0;
-if ($profile = $modx->getObject('TicketAuthor', array('id' => $scriptProperties['createdby']))) {
+if ($profile = $modx->getObject('tickets\Model\TicketAuthor', array('id' => $scriptProperties['createdby']))) {
     $properties = $profile->get('properties');
     if (!empty($properties['subscribers'])) {
         $found = array_search($modx->user->id, $properties['subscribers']);

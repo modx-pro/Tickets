@@ -227,8 +227,8 @@ class Tickets
         // State-changing web processors require POST whenever this is
         // an actual HTTP request (CSRF via GET, #241). Internal/CLI
         // calls without REQUEST_METHOD are unaffected.
-        $readOnlyWebActions = array('Tickets\\Processors\\Web\\Comment\\Get', 'web/thread/get', 'web/section/getlist', 'web/ticket/getlist');
-        if (strpos($action, 'web/') === 0 && !in_array($action, $readOnlyWebActions, true)
+        $readOnlyWebActions = array('Tickets\\Processors\\Web\\Comment\\Get', 'Tickets\\Processors\\Web\\Thread\\Get', 'Tickets\\Processors\\Web\\Section\\GetList', 'Tickets\\Processors\\Web\\Ticket\\GetList', 'web/thread/get', 'web/section/getlist', 'web/ticket/getlist');
+        if ((strpos($action, 'web/') === 0 || strpos($action, 'Tickets\\Processors\\Web\\') === 0) && !in_array($action, $readOnlyWebActions, true)
             && isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST'
         ) {
             return new \MODX\Revolution\Processors\ProcessorResponse($this->modx, array(
@@ -292,7 +292,7 @@ class Tickets
         $fields = array();
         $fields['class_key'] = 'tickets\Model\Ticket';
         $fields['id'] = $id;
-        $processorname = $restore ? 'web/ticket/undelete' : 'web/ticket/delete';
+        $processorname = $restore ? 'Tickets\\Processors\\Web\\Ticket\\Undelete' : 'Tickets\\Processors\\Web\\Ticket\\Delete';
         $response = $this->runProcessor($processorname, $fields);
 
         /** @var modProcessorResponse $response */
@@ -349,7 +349,7 @@ class Tickets
                 $this->config
             );
 
-            if ($fi instanceof FormIt) {
+            if ($fi instanceof \FormIt) {
                 $fi->initialize($this->modx->context->get('key'));
                 $fi->loadRequest();
                 
@@ -487,7 +487,9 @@ class Tickets
                 $results['redirect'] = $url;
         }
 
-        if ($this->modx->getOption('ms2gallery_sync_tickets')) {
+        if ($this->modx->getOption('ms2gallery_sync_tickets')
+            && file_exists(MODX_CORE_PATH . 'components/ms2gallery/model/ms2gallery/ms2gallery.class.php')
+        ) {
             /** @var ms2Gallery $ms2Gallery */
             $ms2Gallery = $this->modx->getService('ms2gallery', 'ms2Gallery',
                 MODX_CORE_PATH . 'components/ms2gallery/model/ms2gallery/');
@@ -514,7 +516,7 @@ class Tickets
         $data = array('id' => $id, 'value' => $value);
         /** @var modProcessorResponse $response */
         if (!empty($id)) {
-            $response = $this->runProcessor('web/ticket/vote', $data);
+            $response = $this->runProcessor('Tickets\\Processors\\Web\\Ticket\\Vote', $data);
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
@@ -554,7 +556,7 @@ class Tickets
         $data = array('id' => $id);
         /** @var modProcessorResponse $response */
         if (!empty($id)) {
-            $response = $this->runProcessor('web/ticket/star', $data);
+            $response = $this->runProcessor('Tickets\\Processors\\Web\\Ticket\\Star', $data);
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
@@ -646,7 +648,7 @@ class Tickets
                 $this->config
             );
 
-            if ($fi instanceof FormIt) {
+            if ($fi instanceof \FormIt) {
                 $fi->initialize($this->modx->context->get('key'));
                 $fi->loadRequest();
                 
@@ -758,7 +760,7 @@ class Tickets
 
         /** @var modProcessorResponse $response */
         if (!empty($id) && !empty($value)) {
-            $response = $this->runProcessor('web/comment/vote', $data);
+            $response = $this->runProcessor('Tickets\\Processors\\Web\\Comment\\Vote', $data);
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
@@ -798,7 +800,7 @@ class Tickets
         $data = array('id' => $id);
         /** @var modProcessorResponse $response */
         if (!empty($id)) {
-            $response = $this->runProcessor('web/comment/star', $data);
+            $response = $this->runProcessor('Tickets\\Processors\\Web\\Comment\\Star', $data);
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
@@ -1874,7 +1876,7 @@ class Tickets
         $data['class'] = $class;
 
         /** @var modProcessorResponse $response */
-        $response = $this->runProcessor('web/file/upload', $data);
+        $response = $this->runProcessor('Tickets\\Processors\\Web\\File\\Upload', $data);
         if ($response->isError()) {
             return $this->error($response->getMessage());
         }
@@ -1908,7 +1910,7 @@ class Tickets
         $data['class'] = $class;
 
         /** @var modProcessorResponse $response */
-        $response = $this->runProcessor('web/file/upload.comment', $data);
+        $response = $this->runProcessor('Tickets\\Processors\\Web\\File\\UploadComment', $data);
         if ($response->isError()) {
             return $this->error($response->getMessage());
         }
@@ -1937,7 +1939,7 @@ class Tickets
             return $this->error('ticket_err_access_denied');
         }
         /** @var modProcessorResponse $response */
-        $response = $this->runProcessor('web/file/delete', array('id' => $id));
+        $response = $this->runProcessor('Tickets\\Processors\\Web\\File\\Delete', array('id' => $id));
         if ($response->isError()) {
             return $this->error($response->getMessage());
         }
@@ -1960,7 +1962,7 @@ class Tickets
             return $this->error('ticket_err_access_denied');
         }
         /** @var modProcessorResponse $response */
-        $response = $this->runProcessor('web/file/desc', array(
+        $response = $this->runProcessor('Tickets\\Processors\\Web\\File\\Desc', array(
             'id' => (int)$id,
             'description' => $description,
         ));
@@ -1983,7 +1985,7 @@ class Tickets
         if (!$this->authenticated) {
             return $this->error('ticket_err_access_denied');
         }
-        $response = $this->runProcessor('web/file/sort', array('rank' => $rank));
+        $response = $this->runProcessor('Tickets\\Processors\\Web\\File\\Sort', array('rank' => $rank));
         if ($response->isError()) {
             return $this->error($response->getMessage());
         }

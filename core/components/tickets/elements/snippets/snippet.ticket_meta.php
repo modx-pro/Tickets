@@ -1,8 +1,7 @@
 <?php
 /** @var array $scriptProperties */
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 $scriptProperties['nestedChunkPrefix'] = 'tickets_';
@@ -14,27 +13,29 @@ $pdoFetch->addTime('pdoTools loaded');
 if (empty($id)) {
     $id = $modx->resource->id;
 }
-/** @var Ticket|modResource $ticket */
-if (!$ticket = $modx->getObject('modResource', array('id' => $id))) {
+/** @var \tickets\Model\Ticket|\MODX\Revolution\modResource $ticket */
+if (!$ticket = $modx->getObject('MODX\Revolution\modResource', array('id' => $id))) {
     return 'Could not load resource with id = ' . $id;
 }
 
-$class = $ticket instanceof Ticket
-    ? 'Ticket'
-    : 'modResource';
+// Short $class stays the legacy discriminator for the branches
+// below; DB criteria use the FQCN class names.
+$class = $ticket instanceof \tickets\Model\Ticket
+    ? 'tickets\Model\Ticket'
+    : 'MODX\Revolution\modResource';
 
-/** @var TicketTotal $total */
-if ($class == 'Ticket' && $total = $ticket->getOne('Total')) {
+/** @var \tickets\Model\TicketTotal $total */
+if ($class == 'tickets\Model\Ticket' && $total = $ticket->getOne('Total')) {
     $total->fetchValues();
     $total->save();
 }
 $data = $ticket->toArray();
 $data['date_ago'] = $Tickets->dateFormat($data['createdon']);
 
-$vote = $pdoFetch->getObject('TicketVote',
+$vote = $pdoFetch->getObject('tickets\Model\TicketVote',
     array(
         'id' => $ticket->id,
-        'class' => 'Ticket',
+        'class' => 'tickets\Model\Ticket',
         'createdby' => $modx->user->id,
     ),
     array(
@@ -46,17 +47,17 @@ if (!empty($vote)) {
     $data['vote'] = $vote['value'];
 }
 
-$star = $modx->getCount('TicketStar', array('id' => $ticket->id, 'class' => 'Ticket', 'createdby' => $modx->user->id));
+$star = $modx->getCount('tickets\Model\TicketStar', array('id' => $ticket->id, 'class' => 'tickets\Model\Ticket', 'createdby' => $modx->user->id));
 $data['stared'] = !empty($star);
 $data['unstared'] = empty($star);
 
-if ($class != 'Ticket') {
+if ($class != 'tickets\Model\Ticket') {
     // Rating
     if (!$modx->user->id || $modx->user->id == $ticket->createdby) {
         $data['voted'] = 0;
     } else {
-        $q = $modx->newQuery('TicketVote');
-        $q->where(array('id' => $ticket->id, 'createdby' => $modx->user->id, 'class' => 'Ticket'));
+        $q = $modx->newQuery('tickets\Model\TicketVote');
+        $q->where(array('id' => $ticket->id, 'createdby' => $modx->user->id, 'class' => 'tickets\Model\Ticket'));
         $q->select('`value`');
         $tstart = microtime(true);
         if ($q->prepare() && $q->stmt->execute()) {
@@ -78,15 +79,15 @@ if ($class != 'Ticket') {
     }
 
     // Views
-    $data['views'] = $modx->getCount('TicketView', array('parent' => $ticket->id));
+    $data['views'] = $modx->getCount('tickets\Model\TicketView', array('parent' => $ticket->id));
 
     // Comments
     $data['comments'] = 0;
     $thread = empty($thread)
         ? 'resource-' . $ticket->id
         : $thread;
-    $q = $modx->newQuery('TicketThread', array('name' => $thread));
-    $q->leftJoin('TicketComment', 'TicketComment',
+    $q = $modx->newQuery('tickets\Model\TicketThread', array('name' => $thread));
+    $q->leftJoin('tickets\Model\TicketComment', 'TicketComment',
         "TicketThread.id = TicketComment.thread AND TicketComment.published = 1"
     );
     $q->select('COUNT(`TicketComment`.`id`) as `comments`');
@@ -98,7 +99,7 @@ if ($class != 'Ticket') {
     }
 
     // Stars
-    $data['stars'] = $modx->getCount('TicketStar', array('id' => $ticket->id, 'class' => 'Ticket'));
+    $data['stars'] = $modx->getCount('tickets\Model\TicketStar', array('id' => $ticket->id, 'class' => 'tickets\Model\Ticket'));
 }
 
 if ($data['rating'] > 0) {
@@ -109,8 +110,8 @@ if ($data['rating'] > 0) {
 }
 $data['rating_total'] = abs((int)$data['rating_plus']) + abs((int)$data['rating_minus']);
 
-/** @var TicketsSection $section */
-if ($section = $modx->getObject('TicketsSection', array('id' => $ticket->parent))) {
+/** @var \tickets\Model\TicketsSection $section */
+if ($section = $modx->getObject('tickets\Model\TicketsSection', array('id' => $ticket->parent))) {
     $data = array_merge($data, $section->toArray('section.'));
 }
 if (isset($data['section.properties']['ratings']['days_ticket_vote'])) {
@@ -148,10 +149,12 @@ $data['inactive'] = (int)!empty($data['cant_vote']);
 $data['can_star'] = $Tickets->authenticated;
 
 if (!empty($getUser)) {
-    $fields = $modx->getFieldMeta('modUserProfile');
-    $user = $pdoFetch->getObject('modUserProfile', array('internalKey' => $ticket->createdby), array(
+    $fields = $modx->getFieldMeta('MODX\Revolution\modUserProfile');
+    // sessionid excluded: pdoTools3 rejects sensitive user columns.
+    unset($fields['sessionid']);
+    $user = $pdoFetch->getObject('MODX\Revolution\modUserProfile', array('internalKey' => $ticket->createdby), array(
         'innerJoin' => array(
-            'modUser' => array('class' => 'modUser', 'on' => 'modUserProfile.internalKey = modUser.id'),
+            'modUser' => array('class' => 'MODX\Revolution\modUser', 'on' => 'modUserProfile.internalKey = modUser.id'),
         ),
         'select' => array(
             'modUserProfile' => implode(',', array_keys($fields)),
@@ -164,8 +167,8 @@ if (!empty($getUser)) {
 }
 
 if (!empty($getFiles)) {
-    $where = array('deleted' => 0, 'class' => 'Ticket', 'parent' => $ticket->id);
-    $collection = $pdoFetch->getCollection('TicketFile', $where, array('sortby' => 'createdon', 'sortdir' => 'ASC'));
+    $where = array('deleted' => 0, 'class' => 'tickets\Model\Ticket', 'parent' => $ticket->id);
+    $collection = $pdoFetch->getCollection('tickets\Model\TicketFile', $where, array('sortby' => 'createdon', 'sortdir' => 'ASC'));
     $data['files'] = $content = '';
     if (!empty($unusedFiles)) {
         $content = $ticket->getContent();

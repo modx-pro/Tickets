@@ -1,10 +1,15 @@
 <?php
 
-class GetThreadProcessor extends modProcessor
+namespace Tickets\Processors\Web\Thread;
+
+use PDO;
+
+class Get extends \MODX\Revolution\Processors\Processor
 {
-    public $classKey = 'TicketThread';
+    public $objectType = 'TicketThread';
+    public $classKey = 'tickets\Model\TicketThread';
     public $languageTopics = array('tickets:default');
-    /** @var TicketThread $object */
+    /** @var \tickets\Model\TicketThread $object */
     private $object;
     private $comments;
     private $total = 0;
@@ -61,19 +66,21 @@ class GetThreadProcessor extends modProcessor
     {
         $res = array();
         $result = null;
-        $q = $this->modx->newQuery('TicketComment');
+        $q = $this->modx->newQuery('tickets\Model\TicketComment');
         // Web output must not leak raw text or personal fields
         // (email/ip) of comment authors.
-        $q->select($this->modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw', 'email', 'ip')));
-        $q->select($this->modx->getSelectColumns('modUserProfile', 'modUserProfile', '', array('id', 'email'), true));
+        // Exclude mode (5th arg): select all comment fields except
+        // raw/email/ip (see the leak note above).
+        $q->select($this->modx->getSelectColumns('tickets\Model\TicketComment', 'TicketComment', '', array('raw', 'email', 'ip'), true));
+        $q->select($this->modx->getSelectColumns('MODX\Revolution\modUserProfile', 'modUserProfile', '', array('id', 'email', 'sessionid'), true));
         $q->select('`TicketThread`.`resource`');
         $q->select('`modUser`.`username`');
-        $q->leftJoin('modUser', 'modUser', '`TicketComment`.`createdby` = `modUser`.`id`');
-        $q->leftJoin('modUserProfile', 'modUserProfile',
+        $q->leftJoin('MODX\Revolution\modUser', 'modUser', '`TicketComment`.`createdby` = `modUser`.`id`');
+        $q->leftJoin('MODX\Revolution\modUserProfile', 'modUserProfile',
             '`TicketComment`.`createdby` = `modUserProfile`.`internalKey`');
-        $q->leftJoin('TicketThread', 'TicketThread', '`TicketThread`.`id` = `TicketComment`.`thread`');
+        $q->leftJoin('tickets\Model\TicketThread', 'TicketThread', '`TicketThread`.`id` = `TicketComment`.`thread`');
         $q->where(array('thread' => $this->object->id, 'published' => 1, 'deleted' => 0));
-        $q->sortby('id', 'ASC');
+        $q->sortby('TicketComment.id', 'ASC');
         if ($q->prepare() && $q->stmt->execute()) {
             while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
                 $res[$row['id']] = $row;
@@ -126,7 +133,7 @@ class GetThreadProcessor extends modProcessor
      */
     public function cleanup()
     {
-        return $this->outputArray($this->comments, $this->total);
+        return $this->outputArray($this->comments ?: array(), $this->total);
     }
 
 
@@ -139,5 +146,3 @@ class GetThreadProcessor extends modProcessor
     }
 
 }
-
-return 'GetThreadProcessor';

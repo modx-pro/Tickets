@@ -4,13 +4,13 @@ switch ($modx->event->name) {
 
     case 'OnSiteRefresh':
         if ($modx->cacheManager->refresh(array('default/tickets' => array()))) {
-            $modx->log(modX::LOG_LEVEL_INFO, $modx->lexicon('refresh_default') . ': Tickets');
+            $modx->log(\MODX\Revolution\modX::LOG_LEVEL_INFO, $modx->lexicon('refresh_default') . ': Tickets');
         }
         break;
 
     case 'OnDocFormSave':
-        /** @var Ticket $resource */
-        if ($resource->class_key == "Ticket") {
+        /** @var \tickets\Model\Ticket $resource */
+        if ($resource->class_key == "tickets\Model\Ticket") {
             if ($Tickets = $modx->getService('tickets')) {
                 $Tickets->bumpLatestCacheVersion();
             } else {
@@ -40,8 +40,8 @@ switch ($modx->event->name) {
         $section_uri = implode('/', $matches) . '/';
 
         if ($section_id = $modx->findResource($section_uri)) {
-            /** @var TicketsSection $section */
-            if ($section = $modx->getObject('TicketsSection', array('id' => $section_id))) {
+            /** @var \tickets\Model\TicketsSection $section */
+            if ($section = $modx->getObject('tickets\Model\TicketsSection', array('id' => $section_id))) {
                 if (is_numeric($ticket_uri)) {
                     $ticket_id = $ticket_uri;
                 } elseif (preg_match('#^\d+#', $ticket_uri, $tmp)) {
@@ -57,7 +57,7 @@ switch ($modx->event->name) {
                     }
                 }
                 if (!empty($ticket_id)) {
-                    if ($ticket = $modx->getObject('Ticket', array('id' => $ticket_id, 'deleted' => 0))) {
+                    if ($ticket = $modx->getObject('tickets\Model\Ticket', array('id' => $ticket_id, 'deleted' => 0))) {
                         if ($ticket->published) {
                             $modx->sendRedirect($modx->makeUrl($ticket_id),
                                 array('responseCode' => 'HTTP/1.1 301 Moved Permanently'));
@@ -95,9 +95,9 @@ switch ($modx->event->name) {
         }
 
         if ($authenticated) {
-            /** @var TicketAuthor $profile */
+            /** @var \tickets\Model\TicketAuthor $profile */
             if (!$profile = $modx->user->getOne('AuthorProfile')) {
-                $profile = $modx->newObject('TicketAuthor');
+                $profile = $modx->newObject('tickets\Model\TicketAuthor');
                 $modx->user->addOne($profile);
             }
             $profile->set('visitedon', time());
@@ -112,9 +112,9 @@ switch ($modx->event->name) {
         break;
 
     case 'OnUserSave':
-        /** @var modUser $user */
+        /** @var \MODX\Revolution\modUser $user */
         if ($mode == 'new' && $user && !$user->getOne('AuthorProfile')) {
-            $profile = $modx->newObject('TicketAuthor');
+            $profile = $modx->newObject('tickets\Model\TicketAuthor');
             $user->addOne($profile);
             $profile->save();
         }
@@ -133,24 +133,24 @@ switch ($modx->event->name) {
         if (empty($ids)) {
             break;
         }
-        foreach ($modx->getIterator('TicketThread', array('resource:IN' => $ids)) as $thread) {
+        foreach ($modx->getIterator('tickets\Model\TicketThread', array('resource:IN' => $ids)) as $thread) {
             $thread->remove();
         }
         break;
 
     case 'OnResourceDuplicate':
-        /** @var modResource $newResource */
+        /** @var \MODX\Revolution\modResource $newResource */
         if (empty($newResource) || !is_object($newResource)) {
             break;
         }
-        if ($newResource->get('class_key') !== 'Ticket') {
+        if ($newResource->get('class_key') !== 'tickets\Model\Ticket') {
             break;
         }
-        /** @var Ticket $ticket */
-        $ticket = ($newResource instanceof Ticket)
+        /** @var \tickets\Model\Ticket $ticket */
+        $ticket = ($newResource instanceof \tickets\Model\Ticket)
             ? $newResource
-            : $modx->getObject('Ticket', $newResource->get('id'));
-        if ($ticket instanceof Ticket) {
+            : $modx->getObject('tickets\Model\Ticket', $newResource->get('id'));
+        if ($ticket instanceof \tickets\Model\Ticket) {
             $ticket->regenerateAliasUri();
         }
         break;

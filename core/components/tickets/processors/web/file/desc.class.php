@@ -1,8 +1,11 @@
 <?php
 
-class TicketFileDescProcessor extends modObjectProcessor
+namespace Tickets\Processors\Web\File;
+
+class Desc extends \MODX\Revolution\Processors\ModelProcessor
 {
-    public $classKey = 'TicketFile';
+    public $objectType = 'TicketFile';
+    public $classKey = 'tickets\Model\TicketFile';
     public $permission = 'ticket_file_upload';
 
 
@@ -30,7 +33,7 @@ class TicketFileDescProcessor extends modObjectProcessor
         if (mb_strlen($description, $charset) > 500) {
             $description = mb_substr($description, 0, 500, $charset);
         }
-        /** @var TicketFile $file */
+        /** @var \tickets\Model\TicketFile $file */
         if (!$file = $this->modx->getObject($this->classKey, $id)) {
             return $this->failure($this->modx->lexicon('ticket_err_file_ns'));
         } elseif ($file->createdby != $this->modx->user->id && !$this->modx->user->isMember('Administrator')) {
@@ -44,5 +47,3 @@ class TicketFileDescProcessor extends modObjectProcessor
     }
 
 }
-
-return 'TicketFileDescProcessor';

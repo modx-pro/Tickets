@@ -1,12 +1,14 @@
 <?php
 /** @var array $scriptProperties */
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 /** @var pdoFetch $pdoFetch */
 $pdoFetch = $modx->getService('pdoFetch');
+// pdoTools3 fast mode renders via Fenom, which does not process
+// MODX 2 [[+placeholder]] chunk syntax; force the parser path.
+$scriptProperties['fastMode'] = false;
 $pdoFetch->setConfig($scriptProperties);
 $pdoFetch->addTime('pdoTools loaded');
 
@@ -14,7 +16,7 @@ if (isset($parents) && $parents === '') {
     $scriptProperties['parents'] = $modx->resource->id;
 }
 
-$class = 'TicketsSection';
+$class = 'tickets\Model\TicketsSection';
 $where = array('class_key' => $class);
 
 // Add custom parameters
@@ -34,14 +36,14 @@ $pdoFetch->addTime('Conditions prepared');
 
 // Joining tables
 $leftJoin = array(
-    'Total' => array('class' => 'TicketTotal', 'on' => '`Total`.`id` = `TicketsSection`.`id` AND `Total`.`class` = "TicketsSection"'),
+    'Total' => array('class' => 'tickets\Model\TicketTotal', 'on' => '`Total`.`id` = `TicketsSection`.`id` AND `Total`.`class` = "tickets\Model\TicketsSection"'),
 );
 
 // Fields to select
 $select = array(
     'TicketsSection' => !empty($includeContent)
-        ? $modx->getSelectColumns($class, $class)
-        : $modx->getSelectColumns($class, $class, '', array('content'), true),
+        ? $modx->getSelectColumns($class, 'TicketsSection')
+        : $modx->getSelectColumns($class, 'TicketsSection', '', array('content'), true),
     'Total' => 'tickets, comments, views, stars, rating, rating_plus, rating_minus',
 );
 

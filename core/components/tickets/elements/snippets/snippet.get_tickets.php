@@ -1,12 +1,14 @@
 <?php
 /** @var array $scriptProperties */
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 /** @var pdoFetch $pdoFetch */
 $pdoFetch = $modx->getService('pdoFetch');
+// pdoTools3 fast mode renders via Fenom, which does not process
+// MODX 2 [[+placeholder]] chunk syntax; force the parser path.
+$scriptProperties['fastMode'] = false;
 $pdoFetch->setConfig($scriptProperties);
 $pdoFetch->addTime('pdoTools loaded');
 
@@ -14,7 +16,7 @@ if (isset($parents) && $parents === '') {
     $scriptProperties['parents'] = $modx->resource->id;
 }
 
-$class = 'Ticket';
+$class = 'tickets\Model\Ticket';
 $where = array('class_key' => $class);
 
 // Filter by user
@@ -45,22 +47,22 @@ if (!empty($user)) {
 
 // Joining tables
 $leftJoin = array(
-    'Section' => array('class' => 'TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
-    'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `Ticket`.`createdby`'),
-    'Profile' => array('class' => 'modUserProfile', 'on' => '`Profile`.`internalKey` = `User`.`id`'),
-    'Total' => array('class' => 'TicketTotal', 'on' => '`Total`.`id` = `Ticket`.`id` AND `Total`.`class` = "Ticket"'),
+    'Section' => array('class' => 'tickets\Model\TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
+    'User' => array('class' => 'MODX\Revolution\modUser', 'on' => '`User`.`id` = `Ticket`.`createdby`'),
+    'Profile' => array('class' => 'MODX\Revolution\modUserProfile', 'on' => '`Profile`.`internalKey` = `User`.`id`'),
+    'Total' => array('class' => 'tickets\Model\TicketTotal', 'on' => '`Total`.`id` = `Ticket`.`id` AND `Total`.`class` = "tickets\Model\Ticket"'),
 );
 if ($Tickets->authenticated) {
     $leftJoin['Vote'] = array(
-        'class' => 'TicketVote',
-        'on' => '`Vote`.`id` = `Ticket`.`id` AND `Vote`.`class` = "Ticket" AND `Vote`.`createdby` = ' . $modx->user->id,
+        'class' => 'tickets\Model\TicketVote',
+        'on' => '`Vote`.`id` = `Ticket`.`id` AND `Vote`.`class` = "tickets\Model\Ticket" AND `Vote`.`createdby` = ' . $modx->user->id,
     );
     $leftJoin['Star'] = array(
-        'class' => 'TicketStar',
-        'on' => '`Star`.`id` = `Ticket`.`id` AND `Star`.`class` = "Ticket" AND `Star`.`createdby` = ' . $modx->user->id,
+        'class' => 'tickets\Model\TicketStar',
+        'on' => '`Star`.`id` = `Ticket`.`id` AND `Star`.`class` = "tickets\Model\Ticket" AND `Star`.`createdby` = ' . $modx->user->id,
     );
     $leftJoin['Thread'] = array(
-        'class' => 'TicketThread',
+        'class' => 'tickets\Model\TicketThread',
         // Canonical thread only: keeps the join many-to-one so the
         // listing needs no GROUP BY (MySQL 8 ONLY_FULL_GROUP_BY, #263).
         'on' => '`Thread`.`resource` = `Ticket`.`id` AND `Thread`.`name` = CONCAT(\'resource-\', `Ticket`.`id`) AND `Thread`.`deleted` = 0',
@@ -69,20 +71,25 @@ if ($Tickets->authenticated) {
 
 // Fields to select
 $select = array(
-    'Section' => $modx->getSelectColumns('TicketsSection', 'Section', 'section.', array('content'), true),
-    'User' => $modx->getSelectColumns('modUser', 'User', '', array('username')),
-    'Profile' => $modx->getSelectColumns('modUserProfile', 'Profile', '', array('id'), true),
+    'Section' => $modx->getSelectColumns('tickets\Model\TicketsSection', 'Section', 'section.', array('content'), true),
+    'User' => $modx->getSelectColumns('MODX\Revolution\modUser', 'User', '', array('username')),
+    // sessionid excluded: pdoTools3 rejects sensitive user columns.
+    'Profile' => $modx->getSelectColumns('MODX\Revolution\modUserProfile', 'Profile', '', array('id', 'sessionid'), true),
     'Ticket' => !empty($includeContent)
-        ? $modx->getSelectColumns($class, $class)
-        : $modx->getSelectColumns($class, $class, '', array('content'), true),
+        ? $modx->getSelectColumns($class, 'Ticket')
+        : $modx->getSelectColumns($class, 'Ticket', '', array('content'), true),
     'Total' => 'comments, views, stars, rating, rating_plus, rating_minus',
 );
 if ($Tickets->authenticated) {
     $select['Vote'] = '`Vote`.`value` as `vote`';
-    // Star join is unique per (ticket, user): MAX replaces COUNT
-    // so no GROUP BY is needed (#263).
+    // Star join is unique per (ticket, user): MAX replaces COUNT.
+    // The aggregate still requires GROUP BY on the main PK under
+    // MySQL 8 ONLY_FULL_GROUP_BY (same fix as TicketComments).
     $select['Star'] = 'MAX(`Star`.`id`) as `star`';
-    $select['Thread'] = '`Thread`.`id` as `thread`';
+    // Thread is joined by resource, not PK: wrap in MAX() so the
+    // select satisfies ONLY_FULL_GROUP_BY under GROUP BY Ticket.id.
+    $select['Thread'] = 'MAX(`Thread`.`id`) as `thread`';
+    $scriptProperties['groupby'] = 'Ticket.id';
 }
 $pdoFetch->addTime('Conditions prepared');
 
@@ -107,9 +114,10 @@ $default = array(
     'select' => json_encode($select),
     'sortby' => 'createdon',
     'sortdir' => 'DESC',
-    // No GROUP BY: every join above is many-to-one after the class
-    // criteria on Total/Thread, and no aggregates remain. GROUP BY
-    // Ticket.id broke on MySQL 8 ONLY_FULL_GROUP_BY (#263).
+    // No GROUP BY for guests: every join above is many-to-one
+    // after the class criteria on Total/Thread. Authenticated
+    // requests group by Ticket.id for the MAX(Star.id) aggregate
+    // (see the authenticated select block above).
     'groupby' => '',
     'return' => !empty($returnIds)
         ? 'ids'
@@ -142,7 +150,7 @@ if ($Tickets->authenticated && !empty($rows) && is_array($rows)) {
         }
     }
     if (!empty($ticketIds)) {
-        $q = $modx->newQuery('TicketView');
+        $q = $modx->newQuery('tickets\Model\TicketView');
         $q->select('parent, MAX(timestamp) as timestamp');
         $q->where(array('parent:IN' => $ticketIds, 'uid' => $modx->user->id));
         $q->groupby('parent');
@@ -158,7 +166,7 @@ if ($Tickets->authenticated && !empty($rows) && is_array($rows)) {
         return isset($viewsByParent[$ticketId]);
     });
     if (!empty($threadToTicket) && !empty($viewsByParent)) {
-        $q = $modx->newQuery('TicketComment');
+        $q = $modx->newQuery('tickets\Model\TicketComment');
         $q->select('thread, createdon');
         $q->where(array(
             'published' => 1,
@@ -287,7 +295,7 @@ if (!empty($toSeparatePlaceholders)) {
 
     if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($output))) {
         $array = array('output' => $output);
-        if ($Tickets->authenticated && $modx->resource->class_key == 'TicketsSection') {
+        if ($Tickets->authenticated && $modx->resource->class_key == 'tickets\Model\TicketsSection') {
             /** @var TicketsSection $section */
             $section = &$modx->resource;
             $array['subscribed'] = $section->isSubscribed();
