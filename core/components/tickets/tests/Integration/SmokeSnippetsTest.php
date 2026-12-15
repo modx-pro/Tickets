@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ModxPro\Tickets\Tests\Integration;
 
+use TicketTotal;
+
 /**
  * Smoke coverage: every public snippet is exercised once against a
  * small created section/ticket tree, asserting output shape and key
@@ -92,19 +94,13 @@ class SmokeSnippetsTest extends ModxTestCase
             array($this->ticketId, 'Ticket'),
         ) as $totalKey) {
             if (!self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1]))) {
-                $total = self::$modx->newObject('TicketTotal');
-                $total->fromArray(array(
-                    'id' => $totalKey[0],
-                    'class' => $totalKey[1],
-                    'tickets' => 0,
-                    'comments' => 0,
-                    'views' => 0,
-                    'stars' => 0,
-                    'rating' => 0,
-                    'rating_plus' => 0,
-                    'rating_minus' => 0,
-                ));
-                $this->assertNotFalse($total->save(), 'Smoke TicketTotal was not saved');
+                // Production path (Ticket::_getVirtualFields): creates
+                // the stub row as a new object and fills aggregates.
+                TicketTotal::createAndFetch(self::$modx, $totalKey[0], $totalKey[1]);
+                $this->assertNotEmpty(
+                    self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1])),
+                    'Smoke TicketTotal was not created for ' . $totalKey[1] . '#' . $totalKey[0]
+                );
             }
         }
 
