@@ -7,7 +7,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Индексы выборок: `tickets_comments` (`createdby,published,deleted,createdon` и `thread,published,deleted,createdon`), `tickets_stars`/`tickets_votes` (`createdby,class,id`), `tickets_mail_queues` (`timestamp,id`) и поле `attempts` в очереди писем (#251, #253, #257).
+- Индексы выборок: `tickets_comments` (`createdby,deleted,published,createdon` и `thread,published,deleted,createdon`), `tickets_stars`/`tickets_votes` (`createdby,class,id`), `tickets_mail_queues` (`timestamp,id`) и поле `attempts` в очереди писем (#251, #253, #257). Поле `attempts` добавляет резолвер при обновлении пакета — деплой файлов без обновления остановит очередь писем до запуска апгрейда.
 
 ### Changed
 

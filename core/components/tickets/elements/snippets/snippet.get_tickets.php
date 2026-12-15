@@ -152,6 +152,11 @@ if ($Tickets->authenticated && !empty($rows) && is_array($rows)) {
             }
         }
     }
+    // Only threads of tickets the user has actually viewed: other
+    // threads' rows would be fetched and discarded anyway (#252).
+    $threadToTicket = array_filter($threadToTicket, function ($ticketId) use ($viewsByParent) {
+        return isset($viewsByParent[$ticketId]);
+    });
     if (!empty($threadToTicket) && !empty($viewsByParent)) {
         $q = $modx->newQuery('TicketComment');
         $q->select('thread, createdon');

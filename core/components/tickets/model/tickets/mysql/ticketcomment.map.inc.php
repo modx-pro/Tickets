@@ -278,13 +278,13 @@ $xpdo_meta_map['TicketComment']= array (
           'collation' => 'A',
           'null' => false,
         ),
-        'published' => 
+        'deleted' => 
         array (
           'length' => '',
           'collation' => 'A',
           'null' => false,
         ),
-        'deleted' => 
+        'published' => 
         array (
           'length' => '',
           'collation' => 'A',

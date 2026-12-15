@@ -701,7 +701,10 @@ class Tickets
                 ? $this->modx->lexicon('ticket_comment_captcha', $this->getCaptcha())
                 : '';
             if ($comment['published']) {
-                $this->bumpLatestCacheVersion();
+                // Comment processors bump the TicketLatest version via
+                // TicketComment::clearTicketCache() in afterSave (#254).
+                $this->modx->cacheManager->delete('tickets/latest.comments');
+                $this->modx->cacheManager->delete('tickets/latest.tickets');
                 $comment = $this->templateNode($comment, $this->config['tplCommentAuth']);
                 $data['comment'] = preg_replace('/\[\[.*?\]\]/', '', $comment);
 
@@ -928,10 +931,18 @@ class Tickets
                     $fetched = array_slice($fetched, 0, 100);
 
                     $maxTimestamp = '';
+                    $lastTimestamp = '';
                     foreach ($fetched as $row) {
                         $row['resource'] = $thread->resource;
                         $row['new_parent'] = $row['parent'];
+                        // The timestamp that qualified this row (new or
+                        // edited after the watermark). Never advance the
+                        // watermark past unreturned rows: when more rows
+                        // remain, use the last returned row's timestamp,
+                        // not the slice max, or unseen comments sharing
+                        // the same second would be skipped forever (#255).
                         $rowTimestamp = max((string)$row['createdon'], (string)($row['editedon'] ?? ''));
+                        $lastTimestamp = $rowTimestamp;
                         if ($rowTimestamp > $maxTimestamp) {
                             $maxTimestamp = $rowTimestamp;
                         }
@@ -941,19 +952,20 @@ class Tickets
                     }
 
                     if ($log === true && $maxTimestamp !== '') {
-                        // Advance the watermark to the newest returned
-                        // comment instead of "now": comments arriving
-                        // during processing are not skipped (#255).
-                        $viewKey = array(
-                            'uid' => $this->modx->user->id,
-                            'guest_key' => '',
-                            'parent' => $thread->get('resource'),
-                        );
-                        if (!$view = $this->modx->getObject('TicketView', $viewKey)) {
-                            $view = $this->modx->newObject('TicketView');
-                            $view->fromArray($viewKey, '', true, true);
+                        // Advance the gate view's watermark (instead of
+                        // logView's "now": comments arriving during
+                        // processing must not be skipped) and drop the
+                        // guest view row for this resource, mirroring
+                        // logView()'s cleanup.
+                        $sessionKey = 'Tickets_User';
+                        if (!empty($_SESSION[$sessionKey])) {
+                            $this->modx->removeCollection('TicketView', array(
+                                'uid' => 0,
+                                'guest_key' => $_SESSION[$sessionKey],
+                                'parent' => $thread->get('resource'),
+                            ));
                         }
-                        $view->set('timestamp', $maxTimestamp);
+                        $view->set('timestamp', $hasMore ? $lastTimestamp : $maxTimestamp);
                         $view->save();
                     }
 

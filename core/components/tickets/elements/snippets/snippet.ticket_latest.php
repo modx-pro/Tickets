@@ -286,7 +286,12 @@ if (empty($outputSeparator)) {
 $output = implode($outputSeparator, $output);
 
 if (!empty($cacheKey)) {
-    $modx->cacheManager->set('tickets/latest.' . $cacheKey . '.v' . $latestCacheVersion, $output, $cacheTime);
+    // Skip storing when the version moved during rendering: the
+    // entry would otherwise resurrect stale content (#254 review).
+    $currentVersion = (int)$modx->cacheManager->get('tickets/latest.version');
+    if ($currentVersion === $latestCacheVersion) {
+        $modx->cacheManager->set('tickets/latest.' . $cacheKey . '.v' . $latestCacheVersion, $output, $cacheTime);
+    }
 }
 
 if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {

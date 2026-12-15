@@ -63,7 +63,7 @@ $thread->set('properties', $scriptProperties);
 // view and used to UPDATE the thread row each time (#256).
 if ($thread->isNew()
     || $thread->get('resource') != $threadSnapshot[0]
-    || $thread->get('properties') != $threadSnapshot[1]
+    || json_encode($thread->get('properties')) !== json_encode($threadSnapshot[1])
     || $thread->get('subscribers') != $threadSnapshot[2]
 ) {
     $thread->save();

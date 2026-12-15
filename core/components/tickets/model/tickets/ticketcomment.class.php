@@ -58,10 +58,13 @@ class TicketComment extends xPDOSimpleObject
     public function clearTicketCache()
     {
         // TicketLatest feeds go stale on comment changes regardless
-        // of the resource-cache setting below (#254).
-        if ($Tickets = $this->xpdo->getService('tickets')) {
-            $Tickets->bumpLatestCacheVersion();
-        }
+        // of the resource-cache setting below (#254). Inline version
+        // bump: avoids a second Tickets service construction and
+        // duplicate bumps on the web path (saveComment also bumps).
+        $latestVersion = (int)$this->xpdo->cacheManager->get('tickets/latest.version');
+        $this->xpdo->cacheManager->set('tickets/latest.version', $latestVersion + 1);
+        $this->xpdo->cacheManager->delete('tickets/latest.comments');
+        $this->xpdo->cacheManager->delete('tickets/latest.tickets');
         $clear = $this->xpdo->getOption('tickets.clear_cache_on_comment_save');
         if (!empty($clear) && $clear != 'false') {
             /** @var TicketThread $thread */
@@ -121,6 +124,10 @@ class TicketComment extends xPDOSimpleObject
                     $ticket->clearCache();
                 }
             }
+
+            // Feeds listing comments of the old/new thread go stale (#254).
+            $latestVersion = (int)$this->xpdo->cacheManager->get('tickets/latest.version');
+            $this->xpdo->cacheManager->set('tickets/latest.version', $latestVersion + 1);
 
             return true;
         }

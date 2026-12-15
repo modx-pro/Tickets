@@ -77,8 +77,8 @@
         </index>
         <index alias="creator_published_deleted_created" name="creator_published_deleted_created" primary="false" unique="false" type="BTREE">
             <column key="createdby" length="" collation="A" null="false"/>
-            <column key="published" length="" collation="A" null="false"/>
             <column key="deleted" length="" collation="A" null="false"/>
+            <column key="published" length="" collation="A" null="false"/>
             <column key="createdon" length="" collation="A" null="false"/>
         </index>
         <index alias="thread_published_deleted_created" name="thread_published_deleted_created" primary="false" unique="false" type="BTREE">

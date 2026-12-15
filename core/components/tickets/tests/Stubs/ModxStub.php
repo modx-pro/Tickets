@@ -17,6 +17,7 @@ class modX
     public $context;
     public $error;
     public $lexicon;
+    public $cacheManager;
     public $user;
     public $jevixInstalled = true;
     public $logs = array();
@@ -38,6 +39,26 @@ class modX
         $this->lexicon = new class {
             public function load()
             {
+            }
+        };
+        $this->cacheManager = new class {
+            public $store = array();
+            public $deleted = array();
+
+            public function get($key)
+            {
+                return $this->store[$key] ?? null;
+            }
+
+            public function set($key, $value, $ttl = 0)
+            {
+                $this->store[$key] = $value;
+            }
+
+            public function delete($key)
+            {
+                $this->deleted[] = $key;
+                unset($this->store[$key]);
             }
         };
         $this->error = new class {

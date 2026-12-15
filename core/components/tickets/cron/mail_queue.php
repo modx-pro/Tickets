@@ -25,7 +25,10 @@ if ($modx->loadClass('TicketQueue')) {
             $letter->remove();
             continue;
         }
-        $attempts = (int)$letter->get('attempts') + 1;
+        $attempts = (int)($letter->get('attempts') ?? 0) + 1;
+        // Move the letter to the batch tail and spread retries over
+        // time instead of burning all attempts in consecutive runs.
+        $letter->set('timestamp', date('Y-m-d H:i:s'));
         if ($attempts >= 5) {
             $modx->log(modX::LOG_LEVEL_ERROR,
                 '[Tickets] Dropping mail queue letter #' . $letter->get('id') . ' after ' . $attempts . ' failed attempts.');
