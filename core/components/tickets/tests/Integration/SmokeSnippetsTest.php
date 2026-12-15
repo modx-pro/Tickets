@@ -150,22 +150,33 @@ class SmokeSnippetsTest extends ModxTestCase
             )),
         );
         fwrite(STDERR, "\nDEBUG fixture: " . json_encode($fields) . "\n");
-        $pdoFetch = self::$modx->getService('pdoFetch');
-        $directChunk = $pdoFetch ? $pdoFetch->getChunk('tpl.Tickets.list.row', array(
-            'id' => $this->ticketId,
-            'pagetitle' => '__test_smoke_ticket',
-        )) : null;
-        $snippetFast0 = (string)$this->runTicketsSnippet('getTickets', array(
+        $snippetReturnData = (string)$this->runTicketsSnippet('getTickets', array(
             'parents' => $this->sectionId,
-            'fastMode' => 0,
+            'return' => 'data',
         ));
         $snippetDefault = (string)$this->runTicketsSnippet('getTickets', array(
             'parents' => $this->sectionId,
         ));
-        fwrite(STDERR, "\nDEBUG render: directChunkLen=" . strlen((string)$directChunk)
-            . " snippetFast0Len=" . strlen($snippetFast0)
+        $pdoFetch = self::$modx->getService('pdoFetch');
+        $directRows = null;
+        if ($pdoFetch) {
+            $pdoFetch->setConfig(array(
+                'class' => 'Ticket',
+                'return' => 'data',
+                'parents' => $this->sectionId,
+                'where' => json_encode(array('class_key' => 'Ticket')),
+            ));
+            $directRows = $pdoFetch->run();
+        }
+        $cfg = ($pdoFetch && isset($pdoFetch->config) && is_array($pdoFetch->config))
+            ? array_intersect_key($pdoFetch->config, array_flip(array('return', 'tpl', 'fastMode', 'class', 'parents')))
+            : null;
+        fwrite(STDERR, "\nDEBUG render2: snippetReturnDataLen=" . strlen($snippetReturnData)
             . " snippetDefaultLen=" . strlen($snippetDefault)
-            . " directHead=" . substr((string)$directChunk, 0, 80) . "\n");
+            . " directRows=" . json_encode(is_array($directRows) ? array_map(function ($r) {
+                return isset($r['pagetitle']) ? $r['pagetitle'] : '?';
+            }, $directRows) : $directRows)
+            . " cfgAfter=" . json_encode($cfg) . "\n");
         $this->assertSame('Ticket', $ticket->get('class_key'));
     }
 
