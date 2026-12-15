@@ -158,6 +158,8 @@ class SmokeSnippetsTest extends ModxTestCase
             'parents' => $this->sectionId,
         ));
         $pdoFetch = self::$modx->getService('pdoFetch');
+        $snippetSql = ($pdoFetch && method_exists($pdoFetch, 'getSql')) ? $pdoFetch->getSql() : null;
+        fwrite(STDERR, "\nDEBUG sqlAfterSnippet: " . $snippetSql . "\n");
         $directRows = null;
         if ($pdoFetch) {
             $pdoFetch->setConfig(array(
