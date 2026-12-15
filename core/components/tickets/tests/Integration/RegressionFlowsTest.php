@@ -167,7 +167,7 @@ class RegressionFlowsTest extends ModxTestCase
      */
     private function makeTicketsService(array $config = array()): Tickets
     {
-        return new Tickets(self::$modx, array_merge(array(
+        $merged = array_merge(array(
             'resource' => $this->ticketId,
             'allowGuest' => true,
             'allowGuestEdit' => true,
@@ -176,7 +176,14 @@ class RegressionFlowsTest extends ModxTestCase
             'requiredFields' => 'name,email',
             'allowFiles' => true,
             'json_response' => false,
-        ), $config));
+        ), $config);
+        // Processors resolve allowGuest/autoPublish from the shared
+        // Tickets singleton (as in the action.php flow), so prime it
+        // with this scenario's config instead of a fresh instance.
+        unset(self::$modx->services['tickets']);
+
+        return self::$modx->getService('tickets', 'Tickets', self::$modx->getOption('tickets.core_path', null,
+            self::$modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $merged);
     }
 
     /**
@@ -233,9 +240,12 @@ class RegressionFlowsTest extends ModxTestCase
             'published' => 1,
         ));
         $this->assertTrue($result['success'], json_encode($result));
-        $commentId = (int)$result['data']['id'];
-        $this->commentIds[] = $commentId;
-        $comment = self::$modx->getObject('TicketComment', $commentId);
+        $comment = self::$modx->getObject('TicketComment', array(
+            'raw' => 'DirectTamperAttempt',
+            'thread' => $this->threadId,
+        ));
+        $this->assertNotEmpty($comment);
+        $this->commentIds[] = (int)$comment->get('id');
         $this->assertEmpty($comment->get('published'), 'published=1 from the request must not bypass moderation');
     }
 
