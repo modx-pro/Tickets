@@ -16,15 +16,15 @@ if ($transport->xpdo) {
             // Remove old tables (only when the legacy table exists;
             // on a fresh install prepare() of SHOW COLUMNS fails).
             try {
-                $authorTable = $modx->getTableName('Tickets\Model\TicketAuthor');
+                $authorTable = $modx->getTableName('tickets\Model\TicketAuthor');
                 $existsStmt = $modx->query("SHOW TABLES LIKE '{$authorTable}'");
                 if ($existsStmt && $existsStmt->fetch()) {
                     $c = $modx->prepare("SHOW COLUMNS IN {$authorTable}");
                     if ($c && $c->execute()) {
                         while ($tmp = $c->fetch(PDO::FETCH_ASSOC)) {
                             if ($tmp['Field'] == 'votes' || $tmp['Field'] == 'stars') {
-                                $manager->removeObjectContainer('Tickets\Model\TicketAuthor');
-                                $manager->removeObjectContainer('Tickets\Model\TicketAuthorAction');
+                                $manager->removeObjectContainer('tickets\Model\TicketAuthor');
+                                $manager->removeObjectContainer('tickets\Model\TicketAuthorAction');
                                 break;
                             }
                         }
@@ -36,16 +36,16 @@ if ($transport->xpdo) {
 
             // Create or update new
             $tables = array(
-                'Tickets\Model\TicketComment',
-                'Tickets\Model\TicketThread',
-                'Tickets\Model\TicketView',
-                'Tickets\Model\TicketStar',
-                'Tickets\Model\TicketQueue',
-                'Tickets\Model\TicketFile',
-                'Tickets\Model\TicketVote',
-                'Tickets\Model\TicketAuthor',
-                'Tickets\Model\TicketAuthorAction',
-                'Tickets\Model\TicketTotal',
+                'tickets\Model\TicketComment',
+                'tickets\Model\TicketThread',
+                'tickets\Model\TicketView',
+                'tickets\Model\TicketStar',
+                'tickets\Model\TicketQueue',
+                'tickets\Model\TicketFile',
+                'tickets\Model\TicketVote',
+                'tickets\Model\TicketAuthor',
+                'tickets\Model\TicketAuthorAction',
+                'tickets\Model\TicketTotal',
             );
 
             foreach ($tables as $table) {
@@ -147,22 +147,22 @@ if ($transport->xpdo) {
                 // Keep mgr usable: custom CRC classes are gone with the package
                 $resourceTable = $modx->getTableName('MODX\Revolution\modResource');
                 $modx->exec(
-                    "UPDATE {$resourceTable} SET class_key = 'MODX\Revolution\modDocument' WHERE class_key IN ('Tickets\Model\Ticket', 'Tickets\Model\TicketsSection')"
+                    "UPDATE {$resourceTable} SET class_key = 'MODX\Revolution\modDocument' WHERE class_key IN ('tickets\Model\Ticket', 'tickets\Model\TicketsSection')"
                 );
 
                 $modx->addPackage('Tickets\\Model', $modelPath, null);
                 $manager = $modx->getManager();
                 foreach (array(
-                    'Tickets\Model\TicketComment',
-                    'Tickets\Model\TicketThread',
-                    'Tickets\Model\TicketView',
-                    'Tickets\Model\TicketStar',
-                    'Tickets\Model\TicketQueue',
-                    'Tickets\Model\TicketFile',
-                    'Tickets\Model\TicketVote',
-                    'Tickets\Model\TicketAuthor',
-                    'Tickets\Model\TicketAuthorAction',
-                    'Tickets\Model\TicketTotal',
+                    'tickets\Model\TicketComment',
+                    'tickets\Model\TicketThread',
+                    'tickets\Model\TicketView',
+                    'tickets\Model\TicketStar',
+                    'tickets\Model\TicketQueue',
+                    'tickets\Model\TicketFile',
+                    'tickets\Model\TicketVote',
+                    'tickets\Model\TicketAuthor',
+                    'tickets\Model\TicketAuthorAction',
+                    'tickets\Model\TicketTotal',
                 ) as $table) {
                     $manager->removeObjectContainer($table);
                 }
@@ -178,7 +178,7 @@ if ($transport->xpdo) {
                         $object->remove();
                     }
                     foreach ($modx->getCollection('MODX\Revolution\modSnippet', array('category' => $categoryId)) as $object) {
-                        if (strpos($object->get('name'), 'Tickets\Model\Ticket') === 0) {
+                        if (strpos($object->get('name'), 'tickets\Model\Ticket') === 0) {
                             $object->remove();
                         }
                     }

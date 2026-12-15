@@ -1,7 +1,17 @@
 <?php
+namespace tickets\Model;
 
-class TicketQueue extends xPDOSimpleObject
+use xPDO\xPDO;
+
+/**
+ * Class TicketQueue
+ *
+ *
+ * @package tickets\Model
+ */
+class TicketQueue extends \xPDO\Om\xPDOSimpleObject
 {
+
 
     /**
      * @param modUser|null $user - preloaded user (cron batch preload, #277)
@@ -38,7 +48,7 @@ class TicketQueue extends xPDOSimpleObject
         }
         if ($user) {
             if (!$user->get('active') || !$profile || $profile->get('blocked')) {
-                $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
+                $this->xpdo->log(\xPDO\xPDO::LOG_LEVEL_ERROR,
                     '[Tickets] TicketQueue letter #' . $this->get('id') . ' skipped: user is not active.');
                 return false;
             }
@@ -48,14 +58,14 @@ class TicketQueue extends xPDOSimpleObject
         }
 
         if (empty($email)) {
-            $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
+            $this->xpdo->log(\xPDO\xPDO::LOG_LEVEL_ERROR,
                 '[Tickets] TicketQueue letter #' . $this->get('id') . ' skipped: no recipient email.');
             return false;
         }
 
         $mail->address('to', $email);
         if (!$mail->send()) {
-            $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
+            $this->xpdo->log(\xPDO\xPDO::LOG_LEVEL_ERROR,
                 'An error occurred while trying to send the email: ' . $mail->mailer->ErrorInfo);
 
             $mail->reset();
@@ -66,5 +76,4 @@ class TicketQueue extends xPDOSimpleObject
 
         return true;
     }
-
 }

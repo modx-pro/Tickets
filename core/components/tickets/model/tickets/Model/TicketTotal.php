@@ -1,7 +1,17 @@
 <?php
+namespace tickets\Model;
 
-class TicketTotal extends xPDOObject
+use xPDO\xPDO;
+
+/**
+ * Class TicketTotal
+ *
+ *
+ * @package tickets\Model
+ */
+class TicketTotal extends \xPDO\Om\xPDOObject
 {
+
     /**
      * Virtual fields stored for each class.
      *
@@ -12,7 +22,7 @@ class TicketTotal extends xPDOObject
     public static function fieldsFor($class)
     {
         switch ($class) {
-            case 'TicketsSection':
+            case 'tickets\Model\TicketsSection':
                 return array(
                     'comments',
                     'views',
@@ -22,12 +32,12 @@ class TicketTotal extends xPDOObject
                     'rating_plus',
                     'rating_minus',
                 );
-            case 'TicketComment':
+            case 'tickets\Model\TicketComment':
                 return array(
                     'stars',
                     'rating',
                 );
-            case 'Ticket':
+            case 'tickets\Model\Ticket':
             default:
                 return array(
                     'comments',
@@ -72,14 +82,14 @@ class TicketTotal extends xPDOObject
     public static function createAndFetch(xPDO $xpdo, $id, $class)
     {
         /** @var TicketTotal $total */
-        $total = $xpdo->newObject('TicketTotal');
+        $total = $xpdo->newObject('tickets\Model\TicketTotal');
         $total->fromArray(array(
             'id' => (int)$id,
             'class' => $class,
         ), '', true, true);
 
         if (!$total->save()) {
-            $xpdo->log(xPDO::LOG_LEVEL_ERROR,
+            $xpdo->log(\xPDO\xPDO::LOG_LEVEL_ERROR,
                 '[Tickets] Could not create TicketTotal stub for ' . $class . '#' . $id);
 
             return self::emptyValues($class);
@@ -87,7 +97,7 @@ class TicketTotal extends xPDOObject
 
         $total->fetchValues();
         if ($total->hasDirtyAggregates() && !$total->save()) {
-            $xpdo->log(xPDO::LOG_LEVEL_ERROR,
+            $xpdo->log(\xPDO\xPDO::LOG_LEVEL_ERROR,
                 '[Tickets] Could not save TicketTotal aggregates for ' . $class . '#' . $id);
         }
 
@@ -105,9 +115,9 @@ class TicketTotal extends xPDOObject
         $id = $this->get('id');
         $class = $this->get('class');
         switch ($class) {
-            case 'Ticket':
+            case 'tickets\Model\Ticket':
                 /** @var Ticket $ticket */
-                if ($ticket = $this->xpdo->getObject('Ticket', $id)) {
+                if ($ticket = $this->xpdo->getObject('tickets\Model\Ticket', $id)) {
                     $rating = $ticket->getRating();
                     $values = array(
                         'comments' => $ticket->getCommentsCount(),
@@ -119,17 +129,17 @@ class TicketTotal extends xPDOObject
                     );
                 }
                 break;
-            case 'TicketComment':
-                if ($comment = $this->xpdo->getObject('TicketComment', $id)) {
+            case 'tickets\Model\TicketComment':
+                if ($comment = $this->xpdo->getObject('tickets\Model\TicketComment', $id)) {
                     $values = array(
-                        'stars' => $this->xpdo->getCount('TicketStar', array('id' => $id, 'class' => 'TicketComment')),
+                        'stars' => $this->xpdo->getCount('tickets\Model\TicketStar', array('id' => $id, 'class' => 'tickets\Model\TicketComment')),
                         'rating' => $comment->get('rating'),
                     );
                 }
                 break;
-            case 'TicketsSection':
+            case 'tickets\Model\TicketsSection':
                 /** @var TicketsSection $section */
-                if ($section = $this->xpdo->getObject('TicketsSection', $id)) {
+                if ($section = $this->xpdo->getObject('tickets\Model\TicketsSection', $id)) {
                     $rating = $section->getRating();
                     $values = array(
                         'tickets' => $section->getTicketsCount(),
@@ -164,5 +174,4 @@ class TicketTotal extends xPDOObject
 
         return false;
     }
-
 }

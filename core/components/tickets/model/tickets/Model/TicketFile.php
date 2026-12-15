@@ -1,10 +1,17 @@
 <?php
+namespace tickets\Model;
+
+use xPDO\xPDO;
 
 /**
- * @property int $id
+ * Class TicketFile
+ *
+ *
+ * @package tickets\Model
  */
-class TicketFile extends xPDOSimpleObject
+class TicketFile extends \xPDO\Om\xPDOSimpleObject
 {
+
     /** @var modPhpThumb $phpThumb */
     public $phpThumb;
     /** @var modMediaSource $mediaSource */
@@ -142,7 +149,7 @@ class TicketFile extends xPDOSimpleObject
             if ($phpThumb->RenderOutput()) {
                 @unlink($phpThumb->sourceFilename);
                 @unlink($tf);
-                $this->xpdo->log(modX::LOG_LEVEL_INFO, '[Tickets] phpThumb messages for "' . $this->get('url') . '". ' .
+                $this->xpdo->log(\MODX\Revolution\modX::LOG_LEVEL_INFO, '[Tickets] phpThumb messages for "' . $this->get('url') . '". ' .
                     print_r($phpThumb->debugmessages, 1));
 
                 return $phpThumb->outputImageData;
@@ -151,7 +158,7 @@ class TicketFile extends xPDOSimpleObject
         @unlink($phpThumb->sourceFilename);
         @unlink($tf);
 
-        $this->xpdo->log(modX::LOG_LEVEL_ERROR, '[Tickets] Could not generate thumbnail for "' .
+        $this->xpdo->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR, '[Tickets] Could not generate thumbnail for "' .
             $this->get('url') . '". ' . print_r($phpThumb->debugmessages, 1));
 
         return false;
@@ -271,7 +278,7 @@ class TicketFile extends xPDOSimpleObject
             }
             /*
             else {
-                $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
+                $this->xpdo->log(\xPDO\xPDO::LOG_LEVEL_ERROR,
                     '[Tickets] Could not remove file at "' . $this->get('path') . $this->get('file') . '": ' . $this->mediaSource->errors['file']
                 );
             }
@@ -280,5 +287,4 @@ class TicketFile extends xPDOSimpleObject
 
         return parent::remove($ancestors);
     }
-
 }

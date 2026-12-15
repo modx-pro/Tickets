@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<model package="Tickets\Model" baseClass="xPDO\Om\xPDOObject" platform="mysql" defaultEngine="InnoDB" version="3.0">
+<model package="tickets\Model" baseClass="xPDO\Om\xPDOObject" platform="mysql" defaultEngine="InnoDB" version="3.0">
     <object class="TicketsSection" extends="MODX\Revolution\modResource">
-        <field key="class_key" dbtype="varchar" precision="100" phptype="string" null="false" default="Tickets\Model\TicketsSection"/>
-        <composite alias="Tickets" class="Tickets\Model\Ticket" local="id" foreign="parent" cardinality="many" owner="local"/>
-        <composite alias="Total" class="Tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\TicketsSection"}]]></criteria>
+        <field key="class_key" dbtype="varchar" precision="100" phptype="string" null="false" default="tickets\Model\TicketsSection"/>
+        <composite alias="Tickets" class="tickets\Model\Ticket" local="id" foreign="parent" cardinality="many" owner="local"/>
+        <composite alias="Total" class="tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\TicketsSection"}]]></criteria>
         </composite>
     </object>
 
     <object class="Ticket" extends="MODX\Revolution\modResource">
-        <field key="class_key" dbtype="varchar" precision="100" phptype="string" null="false" default="Tickets\Model\Ticket"/>
-        <aggregate alias="Section" class="Tickets\Model\TicketsSection" local="parent" foreign="id" cardinality="one"
+        <field key="class_key" dbtype="varchar" precision="100" phptype="string" null="false" default="tickets\Model\Ticket"/>
+        <aggregate alias="Section" class="tickets\Model\TicketsSection" local="parent" foreign="id" cardinality="one"
                    owner="foreign"/>
-        <aggregate alias="Threads" class="Tickets\Model\TicketThread" local="id" foreign="resource" cardinality="many" owner="local"/>
-        <composite alias="Views" class="Tickets\Model\TicketView" local="id" foreign="parent" cardinality="many" owner="local"/>
-        <composite alias="Votes" class="Tickets\Model\TicketVote" local="id" foreign="id" cardinality="many" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\Ticket"}]]></criteria>
+        <aggregate alias="Threads" class="tickets\Model\TicketThread" local="id" foreign="resource" cardinality="many" owner="local"/>
+        <composite alias="Views" class="tickets\Model\TicketView" local="id" foreign="parent" cardinality="many" owner="local"/>
+        <composite alias="Votes" class="tickets\Model\TicketVote" local="id" foreign="id" cardinality="many" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\Ticket"}]]></criteria>
         </composite>
-        <composite alias="Stars" class="Tickets\Model\TicketStar" local="id" foreign="id" cardinality="many" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\Ticket"}]]></criteria>
+        <composite alias="Stars" class="tickets\Model\TicketStar" local="id" foreign="id" cardinality="many" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\Ticket"}]]></criteria>
         </composite>
-        <composite alias="Files" class="Tickets\Model\TicketFile" local="id" foreign="parent" cardinality="many" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\Ticket"}]]></criteria>
+        <composite alias="Files" class="tickets\Model\TicketFile" local="id" foreign="parent" cardinality="many" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\Ticket"}]]></criteria>
         </composite>
-        <composite alias="Total" class="Tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\Ticket"}]]></criteria>
+        <composite alias="Total" class="tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\Ticket"}]]></criteria>
         </composite>
     </object>
 
@@ -92,14 +92,14 @@
         <aggregate alias="User" class="MODX\Revolution\modUser" local="createdby" foreign="id" cardinality="one" owner="foreign"/>
         <aggregate alias="UserProfile" class="MODX\Revolution\modUserProfile" local="createdby" foreign="internalKey" cardinality="one"
                    owner="foreign"/>
-        <aggregate alias="Thread" class="Tickets\Model\TicketThread" local="thread" foreign="id" cardinality="one" owner="foreign"/>
-        <aggregate alias="Parent" class="Tickets\Model\TicketComment" local="parent" foreign="id" cardinality="one" owner="foreign"/>
-        <aggregate alias="Children" class="Tickets\Model\TicketComment" local="id" foreign="parent" cardinality="many" owner="local"/>
-        <composite alias="Votes" class="Tickets\Model\TicketVote" local="id" foreign="id" cardinality="many" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\TicketComment"}]]></criteria>
+        <aggregate alias="Thread" class="tickets\Model\TicketThread" local="thread" foreign="id" cardinality="one" owner="foreign"/>
+        <aggregate alias="Parent" class="tickets\Model\TicketComment" local="parent" foreign="id" cardinality="one" owner="foreign"/>
+        <aggregate alias="Children" class="tickets\Model\TicketComment" local="id" foreign="parent" cardinality="many" owner="local"/>
+        <composite alias="Votes" class="tickets\Model\TicketVote" local="id" foreign="id" cardinality="many" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\TicketComment"}]]></criteria>
         </composite>
-        <composite alias="Total" class="Tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\TicketComment"}]]></criteria>
+        <composite alias="Total" class="tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\TicketComment"}]]></criteria>
         </composite>
     </object>
 
@@ -149,12 +149,12 @@
             <column key="closed" length="" collation="A" null="false"/>
         </index>
 
-        <aggregate alias="Ticket" class="Tickets\Model\Ticket" local="resource" foreign="id" cardinality="one" owner="foreign"/>
+        <aggregate alias="Ticket" class="tickets\Model\Ticket" local="resource" foreign="id" cardinality="one" owner="foreign"/>
         <aggregate alias="Resource" class="MODX\Revolution\modResource" local="resource" foreign="id" cardinality="one"
                    owner="foreign"/>
-        <composite alias="Comments" class="Tickets\Model\TicketComment" local="id" foreign="thread" cardinality="many" owner="local"/>
-        <composite alias="Total" class="Tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
-            <criteria target="foreign"><![CDATA[{"class":"Tickets\Model\TicketThread"}]]></criteria>
+        <composite alias="Comments" class="tickets\Model\TicketComment" local="id" foreign="thread" cardinality="many" owner="local"/>
+        <composite alias="Total" class="tickets\Model\TicketTotal" local="id" foreign="id" cardinality="one" owner="local">
+            <criteria target="foreign"><![CDATA[{"class":"tickets\Model\TicketThread"}]]></criteria>
         </composite>
     </object>
 
@@ -232,7 +232,7 @@
             <column key="guest_key" length="" collation="A" null="false"/>
         </index>
 
-        <aggregate alias="Ticket" class="Tickets\Model\Ticket" local="parent" foreign="id" cardinality="one" owner="foreign"/>
+        <aggregate alias="Ticket" class="tickets\Model\Ticket" local="parent" foreign="id" cardinality="one" owner="foreign"/>
     </object>
 
     <object class="TicketQueue" table="tickets_mail_queues" extends="xPDO\Om\xPDOSimpleObject">
@@ -373,7 +373,7 @@
             <column key="stars_comments" length="" collation="A" null="false"/>
         </index>
 
-        <composite alias="Actions" class="Tickets\Model\TicketAuthorAction" local="id" foreign="createdby" cardinality="many"
+        <composite alias="Actions" class="tickets\Model\TicketAuthorAction" local="id" foreign="createdby" cardinality="many"
                    owner="local"/>
         <aggregate alias="User" class="MODX\Revolution\modUser" local="id" foreign="id" cardinality="one" owner="foreign"/>
         <aggregate alias="UserProfile" class="MODX\Revolution\modUserProfile" local="id" foreign="internalKey" cardinality="one"
@@ -426,11 +426,11 @@
         <aggregate alias="User" class="MODX\Revolution\modUser" local="createdby" foreign="id" cardinality="one" owner="foreign"/>
         <aggregate alias="UserProfile" class="MODX\Revolution\modUser" local="createdby" foreign="internalKey" cardinality="one"
                    owner="foreign"/>
-        <aggregate alias="Author" class="Tickets\Model\TicketAuthor" local="createdby" foreign="id" cardinality="one"
+        <aggregate alias="Author" class="tickets\Model\TicketAuthor" local="createdby" foreign="id" cardinality="one"
                    owner="foreign"/>
 
-        <aggregate alias="Ticket" class="Tickets\Model\Ticket" local="ticket" foreign="id" cardinality="one" owner="foreign"/>
-        <aggregate alias="Section" class="Tickets\Model\TicketsSection" local="section" foreign="id" cardinality="one"
+        <aggregate alias="Ticket" class="tickets\Model\Ticket" local="ticket" foreign="id" cardinality="one" owner="foreign"/>
+        <aggregate alias="Section" class="tickets\Model\TicketsSection" local="section" foreign="id" cardinality="one"
                    owner="foreign"/>
     </object>
 
@@ -472,17 +472,17 @@
         </index>
 
         <aggregate alias="User" class="MODX\Revolution\modUser" local="uid" foreign="id" cardinality="one" owner="foreign"/>
-        <aggregate alias="TicketsSection" class="Tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
-            <criteria target="local"><![CDATA[{"class":"Tickets\Model\TicketsSection"}]]></criteria>
+        <aggregate alias="TicketsSection" class="tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
+            <criteria target="local"><![CDATA[{"class":"tickets\Model\TicketsSection"}]]></criteria>
         </aggregate>
-        <aggregate alias="Ticket" class="Tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
-            <criteria target="local"><![CDATA[{"class":"Tickets\Model\Ticket"}]]></criteria>
+        <aggregate alias="Ticket" class="tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
+            <criteria target="local"><![CDATA[{"class":"tickets\Model\Ticket"}]]></criteria>
         </aggregate>
-        <aggregate alias="TicketComment" class="Tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
-            <criteria target="local"><![CDATA[{"class":"Tickets\Model\TicketComment"}]]></criteria>
+        <aggregate alias="TicketComment" class="tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
+            <criteria target="local"><![CDATA[{"class":"tickets\Model\TicketComment"}]]></criteria>
         </aggregate>
-        <aggregate alias="TicketThread" class="Tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
-            <criteria target="local"><![CDATA[{"class":"Tickets\Model\TicketThread"}]]></criteria>
+        <aggregate alias="TicketThread" class="tickets\Model\Ticket" local="id" foreign="id" cardinality="one" owner="foreign">
+            <criteria target="local"><![CDATA[{"class":"tickets\Model\TicketThread"}]]></criteria>
         </aggregate>
     </object>
 

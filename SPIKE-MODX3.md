@@ -116,3 +116,18 @@ Not yet converted (later increments): runtime classes under
 `model/tickets/*.class.php` (still MODX 2 globals), processors,
 controllers, snippets to pdoTools3, Fenom chunk pass, mail service,
 cron/action bootstraps.
+
+## Increment 2 (model classes) — status
+
+- Generated model committed under `model/tickets/Model/` (namespace
+  `tickets\Model`; lowercase first segment so the path is identical on
+  case-insensitive and case-sensitive filesystems), with the 12
+  hand-written entity classes merged into the generated subclasses
+  (MODX 2 files under `model/tickets/*.class.php` removed; the
+  `Tickets` service remains for increment 3).
+- `build.model.php` now regenerates only when the committed metadata
+  is absent — blind regeneration would overwrite merged methods.
+  The MODX 2-style modUser `AuthorProfile` metadata append is not
+  ported (v3 metadata format differs); revisit with the service port.
+- CI verify adds a CRUD smoke (TicketThread + TicketQueue roundtrip)
+  on the merged classes.

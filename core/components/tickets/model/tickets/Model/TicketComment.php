@@ -1,11 +1,18 @@
 <?php
+namespace tickets\Model;
+
+use xPDO\xPDO;
 
 /**
- * @property int $id
+ * Class TicketComment
+ *
+ *
+ * @package tickets\Model
  */
-class TicketComment extends xPDOSimpleObject
+class TicketComment extends \xPDO\Om\xPDOSimpleObject
 {
-    public $class_key = 'TicketComment';
+
+    public $class_key = 'tickets\Model\TicketComment';
 
 
     /**
@@ -72,7 +79,7 @@ class TicketComment extends xPDOSimpleObject
             /** @var TicketThread $thread */
             $thread = $this->getOne('Thread');
             /** @var modResource|Ticket $ticket */
-            if ($ticket = $this->xpdo->getObject('modResource', $thread->get('resource'))) {
+            if ($ticket = $this->xpdo->getObject('MODX\Revolution\modResource', $thread->get('resource'))) {
                 if (method_exists($ticket, 'clearCache')) {
                     $ticket->clearCache();
 
@@ -96,9 +103,9 @@ class TicketComment extends xPDOSimpleObject
     public function changeThread($from, $to)
     {
         /** @var TicketThread $old_thread */
-        $old_thread = $this->xpdo->getObject('TicketThread', $from);
+        $old_thread = $this->xpdo->getObject('tickets\Model\TicketThread', $from);
         /** @var TicketThread $new_thread */
-        $new_thread = $this->xpdo->getObject('TicketThread', $to);
+        $new_thread = $this->xpdo->getObject('tickets\Model\TicketThread', $to);
 
         if ($new_thread && $old_thread) {
             $this->set('thread', $to);
@@ -113,7 +120,7 @@ class TicketComment extends xPDOSimpleObject
 
             $old_thread->updateLastComment();
             /** @var modResource|Ticket $ticket */
-            if ($ticket = $this->xpdo->getObject('modResource', $old_thread->get('resource'))) {
+            if ($ticket = $this->xpdo->getObject('MODX\Revolution\modResource', $old_thread->get('resource'))) {
                 if (method_exists($ticket, 'clearCache')) {
                     $ticket->clearCache();
                 }
@@ -121,7 +128,7 @@ class TicketComment extends xPDOSimpleObject
 
             $new_thread->updateLastComment();
             /** @var modResource|Ticket $ticket */
-            if ($ticket = $this->xpdo->getObject('modResource', $new_thread->get('resource'))) {
+            if ($ticket = $this->xpdo->getObject('MODX\Revolution\modResource', $new_thread->get('resource'))) {
                 if (method_exists($ticket, 'clearCache')) {
                     $ticket->clearCache();
                 }
@@ -148,7 +155,7 @@ class TicketComment extends xPDOSimpleObject
     {
         $rating = array('rating' => 0, 'rating_plus' => 0, 'rating_minus' => 0);
 
-        $q = $this->xpdo->newQuery('TicketVote', array('id' => $this->id, 'class' => 'TicketComment'));
+        $q = $this->xpdo->newQuery('tickets\Model\TicketVote', array('id' => $this->id, 'class' => 'tickets\Model\TicketComment'));
         $q->select('value');
         if ($q->prepare() && $q->stmt->execute()) {
             while ($value = $q->stmt->fetch(PDO::FETCH_COLUMN)) {
@@ -183,7 +190,7 @@ class TicketComment extends xPDOSimpleObject
         $thread = $this->getOne('Thread');
 
         /** @var TicketAuthor $profile */
-        if ($profile = $this->xpdo->getObject('TicketAuthor', $this->get('createdby'))) {
+        if ($profile = $this->xpdo->getObject('tickets\Model\TicketAuthor', $this->get('createdby'))) {
             if ($action && $enabled) {
                 $profile->addAction('comment', $this->id, $thread->get('resource'), $this->get('createdby'));
             } elseif (!$enabled) {
@@ -205,18 +212,17 @@ class TicketComment extends xPDOSimpleObject
      */
     public function remove(array $ancestors = array())
     {
-        $collection = $this->xpdo->getIterator('TicketComment', array('parent' => $this->id));
+        $collection = $this->xpdo->getIterator('tickets\Model\TicketComment', array('parent' => $this->id));
         /** @var TicketComment $item */
         foreach ($collection as $item) {
             $item->remove();
         }
 
         /** @var TicketAuthor $profile */
-        if ($profile = $this->xpdo->getObject('TicketAuthor', $this->get('createdby'))) {
+        if ($profile = $this->xpdo->getObject('tickets\Model\TicketAuthor', $this->get('createdby'))) {
             $profile->removeAction('comment', $this->id, $this->get('createdby'));
         }
 
         return parent::remove($ancestors);
     }
-
 }

@@ -1,10 +1,17 @@
 <?php
+namespace tickets\Model;
+
+use xPDO\xPDO;
 
 /**
- * @property int id
+ * Class TicketThread
+ *
+ *
+ * @package tickets\Model
  */
-class TicketThread extends xPDOSimpleObject
+class TicketThread extends \xPDO\Om\xPDOSimpleObject
 {
+
 
     /**
      * @return mixed
@@ -20,7 +27,7 @@ class TicketThread extends xPDOSimpleObject
      */
     public function updateLastComment()
     {
-        $q = $this->xpdo->newQuery('TicketComment', array('thread' => $this->id, 'published' => 1, 'deleted' => 0));
+        $q = $this->xpdo->newQuery('tickets\Model\TicketComment', array('thread' => $this->id, 'published' => 1, 'deleted' => 0));
         $q->sortby('createdon', 'DESC');
         $q->limit(1);
         $q->select('id as comment_last, createdon as comment_time');
@@ -46,7 +53,7 @@ class TicketThread extends xPDOSimpleObject
     public function updateCommentsCount()
     {
         $comments = 0;
-        $q = $this->xpdo->newQuery('TicketComment', array('thread' => $this->id, 'published' => 1, 'deleted' => 0));
+        $q = $this->xpdo->newQuery('tickets\Model\TicketComment', array('thread' => $this->id, 'published' => 1, 'deleted' => 0));
         $q->select('COUNT(`id`)');
         if ($q->prepare() && $q->stmt->execute()) {
             $comments = $q->stmt->fetch(PDO::FETCH_COLUMN);
@@ -152,7 +159,7 @@ class TicketThread extends xPDOSimpleObject
      */
     public function remove(array $ancestors = array())
     {
-        $collection = $this->xpdo->getIterator('TicketComment', array('thread' => $this->id, 'parent' => 0));
+        $collection = $this->xpdo->getIterator('tickets\Model\TicketComment', array('thread' => $this->id, 'parent' => 0));
         /** @var TicketComment $item */
         foreach ($collection as $item) {
             $item->remove();
@@ -160,5 +167,4 @@ class TicketThread extends xPDOSimpleObject
 
         return parent::remove($ancestors);
     }
-
 }
