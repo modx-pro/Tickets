@@ -45,7 +45,7 @@ foreach ($tmp as $k => $v) {
     if (isset($v['permissions']) && is_array($v['permissions'])) {
         foreach ($v['permissions'] as $k2 => $v2) {
             /** @var modAccessPermission $event */
-            $permission = $modx->newObject('modAccessPermission');
+            $permission = $modx->newObject('MODX\Revolution\modAccessPermission');
             $permission->fromArray(array_merge(array(
                     'name' => $k2,
                     'description' => $k2,
@@ -57,7 +57,7 @@ foreach ($tmp as $k => $v) {
     }
 
     /** @var modAccessPolicyTemplate $template */
-    $template = $modx->newObject('modAccessPolicyTemplate');
+    $template = $modx->newObject('MODX\Revolution\modAccessPolicyTemplate');
     $template->fromArray(array_merge(array(
             'name' => $k,
             'lexicon' => PKG_NAME_LOWER . ':permissions',

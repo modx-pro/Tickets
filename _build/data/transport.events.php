@@ -48,7 +48,7 @@ $tmp = array(
 /** @var modx $modx */
 foreach ($tmp as $k => $v) {
     /** @var modEvent $event */
-    $event = $modx->newObject('modEvent');
+    $event = $modx->newObject('MODX\Revolution\modEvent');
     $event->fromArray(array_merge(array(
             'name' => $k,
             'service' => 6,

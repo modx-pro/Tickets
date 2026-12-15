@@ -1,5 +1,8 @@
 <?php
 
+use MODX\Revolution\Error\modError;
+use MODX\Revolution\modX;
+
 if (!defined('MODX_BASE_PATH')) {
     require 'build.config.php';
 }
@@ -17,38 +20,54 @@ $sources = array(
 unset($root);
 
 /** @noinspection PhpIncludeInspection */
-require MODX_CORE_PATH . 'model/modx/modx.class.php';
+require_once MODX_CORE_PATH . 'vendor/autoload.php';
 /** @noinspection PhpIncludeInspection */
 require $sources['build'] . '/includes/functions.php';
 
 $modx = new modX();
 $modx->initialize('mgr');
-$modx->getService('error', 'error.modError');
+$modx->services->add('error', new modError($modx));
+$modx->error = $modx->services->get('error');
 $modx->setLogLevel(modX::LOG_LEVEL_ERROR);
-$modx->setLogTarget(XPDO_CLI_MODE ? 'ECHO' : 'HTML');
-$modx->loadClass('transport.modPackageBuilder', '', false, true);
+$modx->setLogTarget(PHP_SAPI === 'cli' ? 'ECHO' : 'HTML');
 
-/** @var xPDOManager $manager */
+/** @var \xPDO\Om\xPDOManager $manager */
 $manager = $modx->getManager();
-/** @var xPDOGenerator $generator */
+/** @var \xPDO\Om\xPDOGenerator $generator */
 $generator = $manager->getGenerator();
 
-// Remove old model
+// Remove old generated model (MODX 2 mysql/ stubs and any previous
+// MODX 3 output for the Tickets\Model package).
 rrmdir($sources['model'] . PKG_NAME_LOWER . '/mysql');
+rrmdir($sources['model'] . 'Tickets');
 
 // Generate a new one
 $generator->parseSchema($sources['xml'], $sources['model']);
 
-// Add connection to modUser
-$data = file_get_contents($sources['model'] . 'tickets/metadata.mysql.php');
-$data .= '
-$this->map[\'modUser\'][\'composites\'][\'AuthorProfile\'] = array(
-  \'class\' => \'TicketAuthor\',
+// Add connection to modUser: locate the generated metadata file
+// (its exact path depends on the package namespace layout).
+$metadataFile = null;
+$iterator = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($sources['model'], FilesystemIterator::SKIP_DOTS)
+);
+foreach ($iterator as $fileInfo) {
+    if ($fileInfo->isFile() && $fileInfo->getFilename() === 'metadata.mysql.php') {
+        $metadataFile = $fileInfo->getPathname();
+        break;
+    }
+}
+if ($metadataFile !== null) {
+    $data = file_get_contents($metadataFile);
+    $data .= '
+$this->map[\'MODX\\Revolution\\modUser\'][\'composites\'][\'AuthorProfile\'] = array(
+  \'class\' => \'Tickets\\Model\\TicketAuthor\',
   \'local\' => \'id\',
   \'foreign\' => \'id\',
   \'cardinality\' => \'one\',
   \'owner\' => \'local\',
 );';
-file_put_contents($sources['model'] . 'tickets/metadata.mysql.php', $data);
-
-$modx->log(modX::LOG_LEVEL_INFO, 'Model generated.');
+    file_put_contents($metadataFile, $data);
+    $modx->log(modX::LOG_LEVEL_INFO, 'Model generated, modUser composite appended to ' . $metadataFile);
+} else {
+    $modx->log(modX::LOG_LEVEL_ERROR, 'Model generated, but metadata.mysql.php not found under ' . $sources['model']);
+}

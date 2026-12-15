@@ -18,7 +18,7 @@ $tmp = array(
 /** @var array $sources */
 foreach ($tmp as $k => $v) {
     /** @var modSnippet $snippet */
-    $snippet = $modx->newObject('modSnippet');
+    $snippet = $modx->newObject('MODX\Revolution\modSnippet');
     $snippet->fromArray(array(
         'name' => $k,
         'description' => '',

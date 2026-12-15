@@ -14,7 +14,7 @@ if ($transport->xpdo) {
             $properties = array(
                 'name' => 'Tickets Files',
                 'description' => 'Default media source for files of tickets',
-                'class_key' => 'sources.modFileMediaSource',
+                'class_key' => 'MODX\Revolution\Sources\modFileMediaSource',
                 'properties' => array(
                     'basePath' => array(
                         'name' => 'basePath',
@@ -98,8 +98,8 @@ if ($transport->xpdo) {
                 'is_stream' => 1,
             );
             /** @var $source modMediaSource */
-            if (!$source = $modx->getObject('sources.modMediaSource', array('name' => $properties['name']))) {
-                $source = $modx->newObject('sources.modMediaSource', $properties);
+            if (!$source = $modx->getObject('MODX\Revolution\Sources\modMediaSource', array('name' => $properties['name']))) {
+                $source = $modx->newObject('MODX\Revolution\Sources\modMediaSource', $properties);
             } else {
                 $default = $source->get('properties');
                 foreach ($properties['properties'] as $k => $v) {
@@ -111,7 +111,7 @@ if ($transport->xpdo) {
             }
             $source->save();
 
-            if ($setting = $modx->getObject('modSystemSetting', array('key' => 'tickets.source_default'))) {
+            if ($setting = $modx->getObject('MODX\Revolution\modSystemSetting', array('key' => 'tickets.source_default'))) {
                 if (!$setting->get('value')) {
                     $setting->set('value', $source->get('id'));
                     $setting->save();

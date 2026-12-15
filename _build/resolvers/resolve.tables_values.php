@@ -10,10 +10,10 @@ if ($transport->xpdo) {
     switch ($options[xPDOTransport::PACKAGE_ACTION]) {
         case xPDOTransport::ACTION_INSTALL:
         case xPDOTransport::ACTION_UPGRADE:
-            $modx->addPackage('tickets', $modelPath);
+            $modx->addPackage('Tickets\\Model', $modelPath, null);
 
             // Update comments count
-            $threads = $modx->getIterator('TicketThread', array('comments' => 0));
+            $threads = $modx->getIterator('Tickets\Model\TicketThread', array('comments' => 0));
             /** @var TicketThread $thread */
             foreach ($threads as $thread) {
                 $thread->updateCommentsCount();
@@ -21,7 +21,7 @@ if ($transport->xpdo) {
 
             // Update owners of votes entries
             $tmp = array();
-            $q = $modx->newQuery('TicketVote', array('owner' => 0));
+            $q = $modx->newQuery('Tickets\Model\TicketVote', array('owner' => 0));
             $q->select('class,id');
             if ($q->prepare() && $q->stmt->execute()) {
                 while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -36,7 +36,7 @@ if ($transport->xpdo) {
                         $q = $modx->newQuery($k, array('id:IN' => $v));
                         $q->select('id,createdby');
 
-                        $table = $modx->getTableName('TicketVote');
+                        $table = $modx->getTableName('Tickets\Model\TicketVote');
                         $sql = "";
                         if ($q->prepare() && $q->stmt->execute()) {
                             while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {

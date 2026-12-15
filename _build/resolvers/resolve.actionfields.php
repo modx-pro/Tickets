@@ -54,12 +54,12 @@ if ($transport->xpdo) {
         case xPDOTransport::ACTION_INSTALL:
         case xPDOTransport::ACTION_UPGRADE:
             /** @var modActionField $action */
-            if ($modx->getCount('modActionField', array('name' => 'publishedon', 'other' => 'tickets')) > 1) {
-                $modx->removeCollection('modActionField', array('other' => 'tickets'));
+            if ($modx->getCount('MODX\Revolution\modActionField', array('name' => 'publishedon', 'other' => 'tickets')) > 1) {
+                $modx->removeCollection('MODX\Revolution\modActionField', array('other' => 'tickets'));
             }
 
             foreach ($resourceActions as $actionId) {
-                $c = $modx->newQuery('modActionField', array('type' => 'tab', 'action' => $actionId));
+                $c = $modx->newQuery('MODX\Revolution\modActionField', array('type' => 'tab', 'action' => $actionId));
                 $c->select('max(`rank`)');
                 $tabIdx = 0;
                 if ($c->prepare() && $c->stmt->execute()) {
@@ -69,10 +69,10 @@ if ($transport->xpdo) {
 
                 foreach ($actionFields as $tab) {
                     /** @var modActionField $tabObj */
-                    if (!$tabObj = $modx->getObject('modActionField',
+                    if (!$tabObj = $modx->getObject('MODX\Revolution\modActionField',
                         array('action' => $actionId, 'name' => $tab['name'], 'other' => 'tickets'))
                     ) {
-                        $tabObj = $modx->newObject('modActionField');
+                        $tabObj = $modx->newObject('MODX\Revolution\modActionField');
                     }
                     $tabObj->fromArray(array_merge($tab, array(
                         'action' => $actionId,
@@ -83,18 +83,18 @@ if ($transport->xpdo) {
                     )), '', true, true);
                     $success = $tabObj->save();
                     /*if ($success) {
-                        $modx->log(xPDO::LOG_LEVEL_INFO,'[Tickets] Tab ' . $tab['name'] . ' added!');
+                        $modx->log(\MODX\Revolution\modX::LOG_LEVEL_INFO,'[Tickets] Tab ' . $tab['name'] . ' added!');
                     } else {
-                        $modx->log(xPDO::LOG_LEVEL_ERROR,'[Tickets] Could not add Tab ' . $tab['name'] . '!');
+                        $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,'[Tickets] Could not add Tab ' . $tab['name'] . '!');
                     }*/
 
                     $tabIdx++;
                     $idx = 0;
                     foreach ($tab['fields'] as $field) {
-                        if (!$fieldObj = $modx->getObject('modActionField',
+                        if (!$fieldObj = $modx->getObject('MODX\Revolution\modActionField',
                             array('action' => $actionId, 'name' => $field, 'tab' => $tab['name'], 'other' => 'tickets'))
                         ) {
-                            $fieldObj = $modx->newObject('modActionField');
+                            $fieldObj = $modx->newObject('MODX\Revolution\modActionField');
                         }
                         $fieldObj->fromArray(array(
                             'action' => $actionId,
@@ -107,9 +107,9 @@ if ($transport->xpdo) {
                         ), '', true, true);
                         $success = $fieldObj->save();
                         /*if ($success) {
-                            $modx->log(xPDO::LOG_LEVEL_INFO,'[Tickets] Action field ' . $field . ' added!');
+                            $modx->log(\MODX\Revolution\modX::LOG_LEVEL_INFO,'[Tickets] Action field ' . $field . ' added!');
                         } else {
-                            $modx->log(xPDO::LOG_LEVEL_ERROR,'[Tickets] Could not add Action Field ' . $field . '!');
+                            $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,'[Tickets] Could not add Action Field ' . $field . '!');
                         }*/
                         $idx++;
 
@@ -118,7 +118,7 @@ if ($transport->xpdo) {
             }
             break;
         case xPDOTransport::ACTION_UNINSTALL:
-            $modx->removeCollection('modActionField', array('other' => 'tickets'));
+            $modx->removeCollection('MODX\Revolution\modActionField', array('other' => 'tickets'));
             break;
     }
 }

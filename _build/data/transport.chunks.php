@@ -45,7 +45,7 @@ $tmp = array(
 $BUILD_CHUNKS = array();
 foreach ($tmp as $k => $v) {
     /** @var modChunk $chunk */
-    $chunk = $modx->newObject('modChunk');
+    $chunk = $modx->newObject('MODX\Revolution\modChunk');
     $chunk->fromArray(array(
         'name' => $k,
         'description' => '',

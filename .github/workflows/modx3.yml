@@ -1,0 +1,98 @@
+name: MODX 3 spike
+
+# Spike gate for #262 (Phase A): the package must build and install
+# on MODX 3.x. Runtime features are ported in later increments;
+# this job only proves build + install + registered artifacts.
+# MODX 2 jobs in tests.yml are skipped for PRs targeting modx3.
+
+on:
+  push:
+    branches: [modx3]
+  pull_request:
+    branches: [modx3]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  modx3-install:
+    name: MODX 3 build + install (PHP 8.2)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: modx
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_mysql, mysqli, gd, zip, json, xml, mbstring, curl, tokenizer, intl
+          coverage: none
+          tools: composer
+      - name: Install package deps
+        working-directory: core/components/tickets
+        run: composer install --no-interaction --prefer-dist
+      - name: Download MODX 3.2.4-pl
+        run: |
+          curl -fsSL -o modx.zip https://modx.s3.amazonaws.com/releases/3.2.4/modx-3.2.4-pl.zip
+          unzip -q modx.zip
+          mv modx-3.2.4-pl modx
+          rm modx.zip
+      - name: Install MODX (CLI)
+        working-directory: modx
+        env:
+          MODX_ROOT: ${{ github.workspace }}/modx
+        run: |
+          cat > setup/config.xml <<XML
+          <modx>
+            <database_type>mysql</database_type>
+            <database_server>127.0.0.1</database_server>
+            <database>modx</database>
+            <database_user>root</database_user>
+            <database_password>root</database_password>
+            <database_connection_charset>utf8mb4</database_connection_charset>
+            <database_charset>utf8mb4</database_charset>
+            <database_collation>utf8mb4_unicode_ci</database_collation>
+            <table_prefix>modx_</table_prefix>
+            <https_port>443</https_port>
+            <http_host>localhost</http_host>
+            <inplace>0</inplace>
+            <unpacked>0</unpacked>
+            <language>en</language>
+            <cmsadmin>admin</cmsadmin>
+            <cmspassword>AdminAdmin1</cmspassword>
+            <cmsadminemail>admin@example.com</cmsadminemail>
+            <core_path>${MODX_ROOT}/core/</core_path>
+            <context_mgr_path>${MODX_ROOT}/manager/</context_mgr_path>
+            <context_mgr_url>/manager/</context_mgr_url>
+            <context_connectors_path>${MODX_ROOT}/connectors/</context_connectors_path>
+            <context_connectors_url>/connectors/</context_connectors_url>
+            <context_web_path>${MODX_ROOT}/</context_web_path>
+            <context_web_url>/</context_web_url>
+            <remove_setup_directory>0</remove_setup_directory>
+          </modx>
+          XML
+          sed -i 's/^[[:space:]]*//' setup/config.xml
+          php setup/index.php --installmode=new --config="${MODX_ROOT}/setup/config.xml"
+          test -f core/config/config.inc.php
+          test -f config.core.php
+      - name: Build and install transport
+        run: php _build/ci-install-package.php
+      - name: Verify install artifacts
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: php _build/ci-verify-modx3-install.php

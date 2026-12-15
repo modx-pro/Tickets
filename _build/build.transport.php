@@ -1,10 +1,17 @@
 <?php
 /**
- * Tickets build script
+ * Tickets build script (MODX 3)
  *
  * @package tickets
  * @subpackage build
  */
+
+use MODX\Revolution\Error\modError;
+use MODX\Revolution\modCategory;
+use MODX\Revolution\modX;
+use MODX\Revolution\Transport\modPackageBuilder;
+use MODX\Revolution\Transport\modTransportPackage;
+use xPDO\Transport\xPDOTransport;
 $mtime = microtime();
 $mtime = explode(' ', $mtime);
 $mtime = $mtime[1] + $mtime[0];
@@ -12,9 +19,11 @@ $tstart = $mtime;
 set_time_limit(0);
 
 require_once 'build.config.php';
-// Refresh model
-if (file_exists('build.model.php')) {
-    require_once 'build.model.php';
+// Refresh model (path via __FILE__: relative to CWD this check
+// silently failed when invoked from the repository root, which is
+// how CI runs ci-install-package.php).
+if (file_exists(dirname(__FILE__) . '/build.model.php')) {
+    require_once dirname(__FILE__) . '/build.model.php';
 }
 
 /* define sources */
@@ -35,7 +44,7 @@ $sources = array(
 );
 unset($root);
 
-require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
+require_once MODX_CORE_PATH . 'vendor/autoload.php';
 require_once $sources['build'] . '/includes/functions.php';
 
 $modx = new modX();
@@ -43,9 +52,9 @@ $modx->initialize('mgr');
 echo '<pre>'; /* used for nice formatting of log messages */
 $modx->setLogLevel(modX::LOG_LEVEL_INFO);
 $modx->setLogTarget('ECHO');
-$modx->getService('error', 'error.modError');
+$modx->services->add('error', new modError($modx));
+$modx->error = $modx->services->get('error');
 
-$modx->loadClass('transport.modPackageBuilder', '', false, true);
 $builder = new modPackageBuilder($modx);
 $builder->createPackage(PKG_NAME_LOWER, PKG_VERSION, PKG_RELEASE);
 $builder->registerNamespace(PKG_NAME_LOWER, false, true, '{core_path}components/' . PKG_NAME_LOWER . '/');
@@ -84,7 +93,7 @@ if (defined('BUILD_EVENT_UPDATE')) {
             $vehicle = $builder->createVehicle($event, $attributes);
             $builder->putVehicle($vehicle);
         }
-        $modx->log(xPDO::LOG_LEVEL_INFO, 'Packaged in ' . count($events) . ' Plugins events.');
+        $modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($events) . ' Plugins events.');
     }
     unset ($events, $event, $attributes);
 }
@@ -137,9 +146,9 @@ if (defined('BUILD_POLICY_TEMPLATE_UPDATE')) {
 }
 
 /* create category */
-$modx->log(xPDO::LOG_LEVEL_INFO, 'Created category.');
+$modx->log(modX::LOG_LEVEL_INFO, 'Created category.');
 /** @var modCategory $category */
-$category = $modx->newObject('modCategory');
+$category = $modx->newObject(modCategory::class);
 $category->set('category', PKG_NAME);
 
 /* add snippets */
@@ -226,43 +235,18 @@ foreach ($BUILD_RESOLVERS as $resolver) {
 
 $builder->putVehicle($vehicle);
 
-/* load menus */
-if (defined('BUILD_MENU_UPDATE')) {
-    $menus = include $sources['data'] . 'transport.menu.php';
-    $attributes = array(
-        xPDOTransport::PRESERVE_KEYS => true,
-        xPDOTransport::UPDATE_OBJECT => BUILD_MENU_UPDATE,
-        xPDOTransport::UNIQUE_KEY => 'text',
-        xPDOTransport::RELATED_OBJECTS => true,
-        xPDOTransport::RELATED_OBJECT_ATTRIBUTES => array(
-            'Action' => array(
-                xPDOTransport::PRESERVE_KEYS => false,
-                xPDOTransport::UPDATE_OBJECT => BUILD_ACTION_UPDATE,
-                xPDOTransport::UNIQUE_KEY => array('namespace', 'controller'),
-            ),
-        ),
-    );
-    if (is_array($menus)) {
-        foreach ($menus as $menu) {
-            $vehicle = $builder->createVehicle($menu, $attributes);
-            $builder->putVehicle($vehicle);
-            /** @var modMenu $menu */
-            $modx->log(modX::LOG_LEVEL_INFO, 'Packaged in menu "' . $menu->get('text') . '".');
-        }
-    } else {
-        $modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in menu.');
-    }
-    unset($vehicle, $menus, $menu, $attributes);
-}
+// Menus are not packaged on the MODX 3 spike line: MODX 3 removed
+// the modAction class the MODX 2 menu vehicle relied on. The mgr
+// menu returns with the controllers increment (see SPIKE-MODX3.md).
 
 /* now pack in the license file, readme and setup options */
 $package_attributes = array(
     'changelog' => file_get_contents($sources['docs'] . 'changelog.txt'),
     'license' => file_get_contents($sources['docs'] . 'license.txt'),
     'readme' => file_get_contents($sources['docs'] . 'readme.txt'),
-    'chunks' => $BUILD_CHUNKS,
-    'setup-options' => array(
-        'source' => $sources['build'] . 'setup.options.php',
+    'requires' => array(
+        'php' => '>=8.2.0',
+        'modx' => '>=3.0.0',
     ),
 );
 
@@ -286,8 +270,8 @@ if (defined('PKG_AUTO_INSTALL') && PKG_AUTO_INSTALL) {
     $versionSignature = explode('.', $sig[1]);
 
     /** @var modTransportPackage $package */
-    if (!$package = $modx->getObject('transport.modTransportPackage', array('signature' => $signature))) {
-        $package = $modx->newObject('transport.modTransportPackage');
+    if (!$package = $modx->getObject(modTransportPackage::class, array('signature' => $signature))) {
+        $package = $modx->newObject(modTransportPackage::class);
         $package->set('signature', $signature);
         $package->fromArray(array(
             'created' => date('Y-m-d h:i:s'),
@@ -313,6 +297,9 @@ if (defined('PKG_AUTO_INSTALL') && PKG_AUTO_INSTALL) {
         $package->save();
     }
 
+    if (isset($package->xpdo->packages['Revolution'])) {
+        $package->xpdo->packages['MODX\Revolution\\'] = $package->xpdo->packages['Revolution'];
+    }
     if ($package->install()) {
         $modx->runProcessor('system/clearcache');
     }

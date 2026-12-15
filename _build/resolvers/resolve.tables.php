@@ -10,32 +10,42 @@ if ($transport->xpdo) {
     switch ($options[xPDOTransport::PACKAGE_ACTION]) {
         case xPDOTransport::ACTION_INSTALL:
         case xPDOTransport::ACTION_UPGRADE:
-            $modx->addPackage('tickets', $modelPath);
+            $modx->addPackage('Tickets\\Model', $modelPath, null);
             $manager = $modx->getManager();
 
-            // Remove old tables
-            $c = $modx->prepare("SHOW COLUMNS IN {$modx->getTableName('TicketAuthor')}");
-            $c->execute();
-            while ($tmp = $c->fetch(PDO::FETCH_ASSOC)) {
-                if ($tmp['Field'] == 'votes' || $tmp['Field'] == 'stars') {
-                    $manager->removeObjectContainer('TicketAuthor');
-                    $manager->removeObjectContainer('TicketAuthorAction');
-                    break;
+            // Remove old tables (only when the legacy table exists;
+            // on a fresh install prepare() of SHOW COLUMNS fails).
+            try {
+                $authorTable = $modx->getTableName('Tickets\Model\TicketAuthor');
+                $existsStmt = $modx->query("SHOW TABLES LIKE '{$authorTable}'");
+                if ($existsStmt && $existsStmt->fetch()) {
+                    $c = $modx->prepare("SHOW COLUMNS IN {$authorTable}");
+                    if ($c && $c->execute()) {
+                        while ($tmp = $c->fetch(PDO::FETCH_ASSOC)) {
+                            if ($tmp['Field'] == 'votes' || $tmp['Field'] == 'stars') {
+                                $manager->removeObjectContainer('Tickets\Model\TicketAuthor');
+                                $manager->removeObjectContainer('Tickets\Model\TicketAuthorAction');
+                                break;
+                            }
+                        }
+                    }
                 }
+            } catch (Throwable $throwable) {
+                $modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, '[Tickets] Legacy TicketAuthor check skipped: ' . $throwable->getMessage());
             }
 
             // Create or update new
             $tables = array(
-                'TicketComment',
-                'TicketThread',
-                'TicketView',
-                'TicketStar',
-                'TicketQueue',
-                'TicketFile',
-                'TicketVote',
-                'TicketAuthor',
-                'TicketAuthorAction',
-                'TicketTotal',
+                'Tickets\Model\TicketComment',
+                'Tickets\Model\TicketThread',
+                'Tickets\Model\TicketView',
+                'Tickets\Model\TicketStar',
+                'Tickets\Model\TicketQueue',
+                'Tickets\Model\TicketFile',
+                'Tickets\Model\TicketVote',
+                'Tickets\Model\TicketAuthor',
+                'Tickets\Model\TicketAuthorAction',
+                'Tickets\Model\TicketTotal',
             );
 
             foreach ($tables as $table) {
@@ -127,54 +137,52 @@ if ($transport->xpdo) {
                 }
             }
 
-            if ($modx instanceof modX) {
-                $modx->addExtensionPackage('tickets', '[[++core_path]]components/tickets/model/');
-            }
+            // MODX 3 registers the package namespace via the transport
+            // namespace vehicle; addExtensionPackage() is MODX 2-only.
             break;
 
         case xPDOTransport::ACTION_UNINSTALL:
-            if ($modx instanceof modX) {
-                $modx->removeExtensionPackage('tickets');
+            if ($modx instanceof \MODX\Revolution\modX) {
 
                 // Keep mgr usable: custom CRC classes are gone with the package
-                $resourceTable = $modx->getTableName('modResource');
+                $resourceTable = $modx->getTableName('MODX\Revolution\modResource');
                 $modx->exec(
-                    "UPDATE {$resourceTable} SET class_key = 'modDocument' WHERE class_key IN ('Ticket', 'TicketsSection')"
+                    "UPDATE {$resourceTable} SET class_key = 'MODX\Revolution\modDocument' WHERE class_key IN ('Tickets\Model\Ticket', 'Tickets\Model\TicketsSection')"
                 );
 
-                $modx->addPackage('tickets', $modelPath);
+                $modx->addPackage('Tickets\\Model', $modelPath, null);
                 $manager = $modx->getManager();
                 foreach (array(
-                    'TicketComment',
-                    'TicketThread',
-                    'TicketView',
-                    'TicketStar',
-                    'TicketQueue',
-                    'TicketFile',
-                    'TicketVote',
-                    'TicketAuthor',
-                    'TicketAuthorAction',
-                    'TicketTotal',
+                    'Tickets\Model\TicketComment',
+                    'Tickets\Model\TicketThread',
+                    'Tickets\Model\TicketView',
+                    'Tickets\Model\TicketStar',
+                    'Tickets\Model\TicketQueue',
+                    'Tickets\Model\TicketFile',
+                    'Tickets\Model\TicketVote',
+                    'Tickets\Model\TicketAuthor',
+                    'Tickets\Model\TicketAuthorAction',
+                    'Tickets\Model\TicketTotal',
                 ) as $table) {
                     $manager->removeObjectContainer($table);
                 }
 
                 // Menu/chunks may survive when UPDATE_OBJECT was false at install time
-                if ($menu = $modx->getObject('modMenu', array('text' => 'tickets', 'namespace' => 'tickets'))) {
+                if ($menu = $modx->getObject('MODX\Revolution\modMenu', array('text' => 'tickets', 'namespace' => 'tickets'))) {
                     $menu->remove();
                 }
 
-                if ($category = $modx->getObject('modCategory', array('category' => 'Tickets'))) {
+                if ($category = $modx->getObject('MODX\Revolution\modCategory', array('category' => 'Tickets'))) {
                     $categoryId = $category->get('id');
-                    foreach ($modx->getCollection('modPlugin', array('category' => $categoryId, 'name' => 'Tickets')) as $object) {
+                    foreach ($modx->getCollection('MODX\Revolution\modPlugin', array('category' => $categoryId, 'name' => 'Tickets')) as $object) {
                         $object->remove();
                     }
-                    foreach ($modx->getCollection('modSnippet', array('category' => $categoryId)) as $object) {
-                        if (strpos($object->get('name'), 'Ticket') === 0) {
+                    foreach ($modx->getCollection('MODX\Revolution\modSnippet', array('category' => $categoryId)) as $object) {
+                        if (strpos($object->get('name'), 'Tickets\Model\Ticket') === 0) {
                             $object->remove();
                         }
                     }
-                    foreach ($modx->getCollection('modChunk', array('category' => $categoryId)) as $object) {
+                    foreach ($modx->getCollection('MODX\Revolution\modChunk', array('category' => $categoryId)) as $object) {
                         if (strpos($object->get('name'), 'tpl.Tickets.') === 0) {
                             $object->remove();
                         }

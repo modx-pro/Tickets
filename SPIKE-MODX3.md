@@ -79,3 +79,40 @@ the #262 inventory, with deltas noted.
 3. `TicketComments` gate: snippet port to pdoTools3 + comment/create
    processor + chunk Fenom pass; HTTP smoke against MODX 3.
 4. Remaining snippets/processors in dependency order; mgr controllers last.
+
+## Increment 1 (build skeleton) — assumptions and status
+
+Implemented on `spike/modx3-build-skeleton` (PR into `modx3`):
+
+- Repository/version assumptions (maintainer decisions still open in #262):
+  package stays `Tickets`/`tickets` 2.0.0-pl in this repo for the spike;
+  separate `Tickets3` repo can rename later. Target runtime: MODX 3.2.4,
+  PHP 8.2 (CI job), `requires: php >=8.2.0, modx >=3.0.0`.
+- `_build/build.config.php` — MODX 3 const style (mirrors pdoTools3).
+- `_build/build.transport.php` — namespaced builders (`modPackageBuilder`,
+  `modCategory::class`, `modTransportPackage::class`), error service via
+  `$modx->services`, same vehicles as 1.x (settings/events/policies/
+  policytemplates/category with snippets+chunks+plugins/resolvers).
+  Menu vehicle dropped: MODX 3 removed `modAction`; mgr menu returns
+  with the controllers increment.
+- `_build/build.model.php` — MODX 3 bootstrap (`vendor/autoload.php`),
+  generator via manager; generated output located recursively for the
+  modUser composite append. Committed MODX 2 stubs deleted; the zip
+  build regenerates the model (schema now `Tickets\Model` package,
+  FQCN extends, explicit `class_key` defaults on resource classes).
+- Data files + resolvers — core class literals ported to
+  `MODX\Revolution\…` FQCNs, tickets classes to `Tickets\Model\…`,
+  `addPackage(..., 'Tickets\\Model\\')`; `addExtensionPackage` calls
+  removed (namespace vehicle covers registration); `resolve.upgrade`
+  MODX 2 `modAction` cleanup dropped; `resolve.setup` Jevix/pdoTools
+  dependency install ported mechanically but unverified on MODX 3
+  (failures there are logged, install continues).
+- CI: new `.github/workflows/modx3.yml` (MODX 3.2.4 zip + CLI setup +
+  `ci-install-package.php` + `_build/ci-verify-modx3-install.php`
+  artifact checks). `tests.yml` integration/package jobs are gated
+  off for the `modx3` line; lint/unit still run.
+
+Not yet converted (later increments): runtime classes under
+`model/tickets/*.class.php` (still MODX 2 globals), processors,
+controllers, snippets to pdoTools3, Fenom chunk pass, mail service,
+cron/action bootstraps.
