@@ -5,12 +5,6 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
-### Fixed
-
-- Резолвер зависимостей больше не падает на битом ответе провайдера пакетов (пустой `location`, невалидный XML) и не предупреждает `Trying to access array offset on value of type bool` (#274).
-- `Tickets::saveComment()` возвращает `id` созданного комментария в success payload (#274).
-- `Tickets::runProcessor()` не падает при отсутствии error-сервиса в API-режиме (#274).
-
 ## [1.14.3] - 2026-12-15
 
 Патч безопасности и корректности по итогам аудита 1.14.2: загрузка файлов, Jevix fail-closed во всех путях сохранения, серверная конфигурация публикации комментариев, закрытие утечек в web-процессорах, права менеджерных процессоров, SQL-инъекции, CSRF в `action.php`, совместимость с MySQL 8.
@@ -31,6 +25,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Листинговые сниппеты (`getTickets`, `getTicketsSections`, `getComments`, `TicketComments`, `TicketLatest`) больше не используют `GROUP BY` с многозначными джойнами: запросы выполняются на MySQL 8 с дефолтным `ONLY_FULL_GROUP_BY`. Джойн `TicketTotal` уточнён критерием класса, `TicketThread` — канонической веткой `resource-{id}` (#263).
 - PHP 8.2: объявлено свойство `Tickets::$config` (динамическое свойство) (#243).
 - `getTickets` больше не включает `display_errors` (#248) и не падает на `abs()` при отсутствующей строке `TicketTotal` (#264); тот же каст в `TicketMeta`.
+- Резолвер зависимостей больше не падает на битом ответе провайдера пакетов (пустой `location`, невалидный XML) и не предупреждает `Trying to access array offset on value of type bool` (#274).
+- `Tickets::saveComment()` возвращает `id` созданного комментария в success payload (#274).
+- `Tickets::runProcessor()` не падает при отсутствии error-сервиса в API-режиме (#274).
 
 ## [1.14.2] - 2026-12-04
 
