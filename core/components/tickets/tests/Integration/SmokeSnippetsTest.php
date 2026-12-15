@@ -96,7 +96,11 @@ class SmokeSnippetsTest extends ModxTestCase
             if (!self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1]))) {
                 // Production path (Ticket::_getVirtualFields): creates
                 // the stub row as a new object and fills aggregates.
-                TicketTotal::createAndFetch(self::$modx, $totalKey[0], $totalKey[1]);
+                $fetched = TicketTotal::createAndFetch(self::$modx, $totalKey[0], $totalKey[1]);
+                fwrite(STDERR, "\nDEBUG totals: key=" . json_encode($totalKey)
+                    . " fetched=" . json_encode($fetched)
+                    . " count=" . self::$modx->getCount('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1]))
+                    . " user=" . self::$modx->user->get('id') . "\n");
                 $this->assertNotEmpty(
                     self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1])),
                     'Smoke TicketTotal was not created for ' . $totalKey[1] . '#' . $totalKey[0]
