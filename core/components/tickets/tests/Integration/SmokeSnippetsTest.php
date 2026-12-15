@@ -84,6 +84,19 @@ class SmokeSnippetsTest extends ModxTestCase
             $fixture->set('publishedon', date('Y-m-d H:i:s'));
             $fixture->save();
         }
+        // Raw processor creation does not create TicketTotal rows
+        // (production flows create them via Ticket::_getVirtualFields);
+        // list snippets LEFT JOIN totals and read their fields.
+        foreach (array(
+            array($this->sectionId, 'TicketsSection'),
+            array($this->ticketId, 'Ticket'),
+        ) as $totalKey) {
+            if (!self::$modx->getObject('TicketTotal', array('id' => $totalKey[0], 'class' => $totalKey[1]))) {
+                $total = self::$modx->newObject('TicketTotal');
+                $total->fromArray(array('id' => $totalKey[0], 'class' => $totalKey[1]));
+                $total->save();
+            }
+        }
 
         self::$modx->resource = $ticket;
         self::$modx->cacheManager->clearCache();
