@@ -21,6 +21,12 @@ class RegressionFlowsTest extends ModxTestCase
     /** @var mixed */
     private static $guestUser;
 
+    /** @var mixed */
+    private static $originalResource;
+
+    /** @var int */
+    private static $fixtureSeq = 0;
+
     /** @var int */
     private $sectionId = 0;
 
@@ -38,6 +44,7 @@ class RegressionFlowsTest extends ModxTestCase
         parent::setUpBeforeClass();
         if (self::$modx) {
             self::$guestUser = self::$modx->user;
+            self::$originalResource = self::$modx->resource;
             if (session_status() === PHP_SESSION_NONE) {
                 session_start();
             }
@@ -50,8 +57,9 @@ class RegressionFlowsTest extends ModxTestCase
         $this->logoutGuest();
 
         $template = (int)self::$modx->resource->get('template');
+        $suffix = ++self::$fixtureSeq;
         $sectionResponse = self::$modx->runProcessor('resource/create', array(
-            'pagetitle' => '__test_regression_section',
+            'pagetitle' => '__test_regression_section_' . $suffix,
             'published' => 1,
             'template' => $template,
             'parent' => 0,
@@ -64,8 +72,8 @@ class RegressionFlowsTest extends ModxTestCase
         $this->created[] = $section;
 
         $ticketResponse = self::$modx->runProcessor('resource/create', array(
-            'pagetitle' => '__test_regression_ticket',
-            'alias' => '__test-regression-ticket',
+            'pagetitle' => '__test_regression_ticket_' . $suffix,
+            'alias' => '__test-regression-ticket-' . $suffix,
             'published' => 1,
             'template' => $template,
             'parent' => $this->sectionId,
@@ -93,6 +101,18 @@ class RegressionFlowsTest extends ModxTestCase
             }
         }
         self::$modx->resource = $ticket;
+
+        // The comment thread the snippet would create on render.
+        $thread = self::$modx->newObject('TicketThread');
+        $thread->fromArray(array(
+            'name' => 'resource-' . $this->ticketId,
+            'resource' => $this->ticketId,
+            'createdby' => 0,
+            'createdon' => date('Y-m-d H:i:s'),
+            'properties' => array(),
+        ));
+        $this->assertNotFalse($thread->save(), 'Smoke TicketThread was not saved');
+        $this->created[] = $thread;
     }
 
     protected function tearDown(): void
@@ -104,7 +124,7 @@ class RegressionFlowsTest extends ModxTestCase
             }
         }
         $this->commentIds = array();
-        self::$modx->resource = self::$guestUser ? self::$modx->getObject('modResource', 1) : null;
+        self::$modx->resource = self::$originalResource;
         foreach (array_reverse($this->created) as $resource) {
             $resource->remove();
         }
