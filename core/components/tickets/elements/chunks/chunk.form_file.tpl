@@ -5,10 +5,10 @@
         </div>
     </a>
     <div class="ticket-file-meta">
-        <a href="#" class="ticket-file-delete">[[%ticket_file_delete]]</a>
-        <a href="#" class="ticket-file-restore">[[%ticket_file_restore]]</a>
+        <button type="button" class="ticket-file-delete">[[%ticket_file_delete]]</button>
+        <button type="button" class="ticket-file-restore">[[%ticket_file_restore]]</button>
         <br/>
-        <a href="#" class="ticket-file-insert">[[%ticket_file_insert]]</a>
+        <button type="button" class="ticket-file-insert">[[%ticket_file_insert]]</button>
         <br/>
         <span class="ticket-file-size">[[+size]] Kb</span>
     </div>

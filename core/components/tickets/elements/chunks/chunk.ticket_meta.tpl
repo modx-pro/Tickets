@@ -14,18 +14,18 @@
         <i class="glyphicon glyphicon-eye-open"></i> [[+views]]
     </span>
     <span class="pull-right ticket-rating[[+active]][[+inactive]]">
-        <span class="vote plus[[+voted_plus]]" title="[[%ticket_like]]">
+        <button type="button" class="vote plus[[+voted_plus]]" title="[[%ticket_like]]" aria-label="[[%ticket_like]]">
             <i class="glyphicon glyphicon-arrow-up"></i>
-        </span>
+        </button>
         [[+can_vote]][[+cant_vote]]
-        <span class="vote minus[[+voted_minus]]" title="[[%ticket_dislike]]">
+        <button type="button" class="vote minus[[+voted_minus]]" title="[[%ticket_dislike]]" aria-label="[[%ticket_dislike]]">
             <i class="glyphicon glyphicon-arrow-down"></i>
-        </span>
+        </button>
     </span>
 </div>
 [[+has_files]]
 
-<!--tickets_can_vote <span class="vote rating" title="[[%ticket_refrain]]"><i class="glyphicon glyphicon-minus"></i></span>-->
+<!--tickets_can_vote <button type="button" class="vote rating" title="[[%ticket_refrain]]" aria-label="[[%ticket_refrain]]"><i class="glyphicon glyphicon-minus"></i></button>-->
 <!--tickets_cant_vote <span class="rating[[+rating_positive]][[+rating_negative]]" title="[[%ticket_rating_total]] [[+rating_total]]: ↑[[+rating_plus]] [[%ticket_rating_and]] ↓[[+rating_minus]]">[[+rating]]</span>-->
 <!--tickets_active  active-->
 <!--tickets_inactive  inactive-->
@@ -39,5 +39,5 @@
     [[+files]]
 </ul>-->
 <!--tickets_can_star  active-->
-<!--tickets_stared <i class="glyphicon glyphicon-star stared star"></i>-->
-<!--tickets_unstared <i class="glyphicon glyphicon-star unstared star"></i>-->
+<!--tickets_stared <button type="button" class="stared star" aria-label="[[%ticket_author_stars]]"><i class="glyphicon glyphicon-star"></i></button>-->
+<!--tickets_unstared <button type="button" class="unstared star" aria-label="[[%ticket_author_stars]]"><i class="glyphicon glyphicon-star"></i></button>-->

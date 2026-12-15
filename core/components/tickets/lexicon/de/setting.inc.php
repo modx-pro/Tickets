@@ -28,12 +28,12 @@ $_lang['setting_tickets.ticket_show_in_tree_default_desc'] = 'Aktivieren Sie die
 $_lang['setting_tickets.section_content_default'] = 'Standard-Inhalt für neue Ticket-Bereiche';
 $_lang['setting_tickets.section_content_default_desc'] = 'Inhalt eines neuen Ticket-Bereichs. Standardmäßig leer.';
 
-$_lang['setting_tickets.enable_editor'] = 'Editor "markItUp" verwenden';
-$_lang['setting_tickets.enable_editor_desc'] = 'Diese Einstellung aktiviert den Editor "markItUp" im Frontend zur komfortablen Bearbeitung von Tickets und Kommentaren.';
+$_lang['setting_tickets.enable_editor'] = 'Integrierter Editor (TicketsEditor)';
+$_lang['setting_tickets.enable_editor_desc'] = 'Diese Einstellung aktiviert den integrierten Vanilla-Editor im Frontend zur komfortablen Bearbeitung von Tickets und Kommentaren.';
 $_lang['setting_tickets.editor_config.ticket'] = 'Einstellungen des Ticket-Editors';
-$_lang['setting_tickets.editor_config.ticket_desc'] = 'Ein in JSON-codiertes Array für die Einstellungen von "markItUp". Details hier - http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.ticket_desc'] = 'JSON-kodiertes Array der Einstellungen für den integrierten Editor (markupSet-Teilmenge: openWith/closeWith, multiline, blockWith, replaceWith mit [![label:!:default]!]-Prompts, Tastenkürzel key, onTab).';
 $_lang['setting_tickets.editor_config.comment'] = 'Einstellung des Kommentar-Editors';
-$_lang['setting_tickets.editor_config.comment_desc'] = 'Ein in JSON-codiertes Array für die Einstellungen von "markItUp". Details hier - http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.comment_desc'] = 'JSON-kodiertes Array der Einstellungen für den integrierten Editor (markupSet-Teilmenge: openWith/closeWith, multiline, blockWith, replaceWith mit [![label:!:default]!]-Prompts, Tastenkürzel key, onTab).';
 
 $_lang['setting_tickets.disable_jevix_default'] = 'Jevix standardmäßig deaktivieren';
 $_lang['setting_tickets.disable_jevix_default_desc'] = 'Diese Einstellung aktiviert oder deaktiviert standardmäßig die Option "Jevix deaktivieren" für neue Tickets.';

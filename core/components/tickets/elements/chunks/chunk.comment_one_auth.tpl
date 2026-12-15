@@ -11,14 +11,14 @@
             <span class="ticket-comment-link"><a href="[[+url]]#comment-[[+id]]">#</a></span>
             <span class="ticket-comment-star[[+can_star]]">[[+stared]][[+unstared]]</span>
             [[+has_parent]]
-            <span class="ticket-comment-down"><a href="#" data-child="">&darr;</a></span>
+            <span class="ticket-comment-down"><button type="button" data-child="" aria-label="&darr;">&darr;</button></span>
             <span class="ticket-comment-rating[[+can_vote]][[+cant_vote]]">
                 <span class="rating[[+rating_positive]][[+rating_negative]]"
                       title="[[%ticket_rating_total]] [[+rating_total]]: ↑[[+rating_plus]] [[%ticket_rating_and]] ↓[[+rating_minus]]">[[+rating]]</span>
-                <span class="vote plus[[+voted_plus]]" title="[[%ticket_like]]"><i
-                            class="glyphicon glyphicon-arrow-up"></i></span>
-                <span class="vote minus[[+voted_minus]]" title="[[%ticket_dislike]]"><i
-                            class="glyphicon glyphicon-arrow-down"></i></span>
+                <button type="button" class="vote plus[[+voted_plus]]" title="[[%ticket_like]]" aria-label="[[%ticket_like]]"><i
+                            class="glyphicon glyphicon-arrow-up"></i></button>
+                <button type="button" class="vote minus[[+voted_minus]]" title="[[%ticket_dislike]]" aria-label="[[%ticket_dislike]]"><i
+                            class="glyphicon glyphicon-arrow-down"></i></button>
             </span>
         </div>
         <div class="ticket-comment-text">
@@ -26,12 +26,12 @@
         </div>
     </div>
     <div class="comment-reply">
-        <a href="#" class="reply">[[%ticket_comment_reply]]</a>
+        <button type="button" class="reply">[[%ticket_comment_reply]]</button>
         [[+comment_edit_link]]
     </div>
     <ol class="comments-list">[[+children]]</ol>
 </li>
-<!--tickets_comment_edit_link <a href="#" class="edit">[[%ticket_comment_edit]]</a>-->
+<!--tickets_comment_edit_link <button type="button" class="edit">[[%ticket_comment_edit]]</button>-->
 <!--tickets_comment_was_edited <span class="ticket-comment-edited">([[%ticket_comment_was_edited]])</span>-->
 <!--tickets_comment_new  ticket-comment-new-->
 <!--tickets_comment_first_unread <span id="first_unread"></span>-->
@@ -44,5 +44,5 @@
 <!--tickets_guest  ticket-comment-guest-->
 <!--tickets_has_parent <span class="ticket-comment-up"><a href="[[+url]]#comment-[[+parent]]" data-id="[[+id]]" data-parent="[[+parent]]">&uarr;</a></span>-->
 <!--tickets_can_star  active-->
-<!--tickets_stared <i class="glyphicon glyphicon-star stared star"></i>-->
-<!--tickets_unstared <i class="glyphicon glyphicon-star unstared star"></i>-->
+<!--tickets_stared <button type="button" class="stared star" aria-label="[[%ticket_author_stars]]"><i class="glyphicon glyphicon-star"></i></button>-->
+<!--tickets_unstared <button type="button" class="unstared star" aria-label="[[%ticket_author_stars]]"><i class="glyphicon glyphicon-star"></i></button>-->

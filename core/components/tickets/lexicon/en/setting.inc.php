@@ -28,12 +28,12 @@ $_lang['setting_tickets.ticket_show_in_tree_default_desc'] = 'When enabled, new 
 $_lang['setting_tickets.section_content_default'] = 'Default content for new tickets section';
 $_lang['setting_tickets.section_content_default_desc'] = 'Content of a new tickets section. Empty by default.';
 
-$_lang['setting_tickets.enable_editor'] = 'Editor "markItUp"';
-$_lang['setting_tickets.enable_editor_desc'] = 'If true, enables "markItUp" on frontend, for handy work with tickets and comments.';
+$_lang['setting_tickets.enable_editor'] = 'Built-in editor (TicketsEditor)';
+$_lang['setting_tickets.enable_editor_desc'] = 'If true, enables the built-in vanilla editor on the frontend for handy work with tickets and comments.';
 $_lang['setting_tickets.editor_config.ticket'] = 'Settings of tickets editor';
-$_lang['setting_tickets.editor_config.ticket_desc'] = 'JSON encoded array of settings for "markItUp". See more details - http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.ticket_desc'] = 'JSON encoded array of settings for the built-in editor (markupSet subset: openWith/closeWith, multiline, blockWith, replaceWith with [![label:!:default]!] prompts, key shortcuts, onTab).';
 $_lang['setting_tickets.editor_config.comment'] = 'Settings of comments editor';
-$_lang['setting_tickets.editor_config.comment_desc'] = 'JSON encoded array of settings for "markItUp". See more details - http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.comment_desc'] = 'JSON encoded array of settings for the built-in editor (markupSet subset: openWith/closeWith, multiline, blockWith, replaceWith with [![label:!:default]!] prompts, key shortcuts, onTab).';
 
 $_lang['setting_tickets.disable_jevix_default'] = 'Disable Jevix by default';
 $_lang['setting_tickets.disable_jevix_default_desc'] = 'If true, setting "Disable Jevix" will be disabled for all new tickets by default.';

@@ -117,6 +117,9 @@ $_lang['ticket_comment_remove_confirm'] = 'Вы уверены, что хоти�
 
 $_lang['ticket_comment_name'] = 'Автор';
 $_lang['ticket_comment_text'] = 'Комментарий';
+$_lang['tickets_editor_toolbar'] = 'Панель форматирования';
+$_lang['tickets_editor_ok'] = 'OK';
+$_lang['tickets_editor_cancel'] = 'Отмена';
 $_lang['ticket_comment_createdon'] = 'Написан';
 $_lang['ticket_comment_editedon'] = 'Изменен';
 $_lang['ticket_comment_deletedon'] = 'Удалён';

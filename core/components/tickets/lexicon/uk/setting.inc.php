@@ -28,12 +28,12 @@ $_lang['setting_tickets.ticket_show_in_tree_default_desc'] = 'Якщо увім�
 $_lang['setting_tickets.section_content_default'] = 'Вміст розділу тікетів за замовчуванням';
 $_lang['setting_tickets.section_content_default_desc'] = 'Вміст нового розділу тікетів. За замовчуванням поле порожнє.';
 
-$_lang['setting_tickets.enable_editor'] = 'Редактор markItUp';
-$_lang['setting_tickets.enable_editor_desc'] = 'Умикає markItUp на фронтенді для тікетів і коментарів.';
+$_lang['setting_tickets.enable_editor'] = 'Вбудований редактор (TicketsEditor)';
+$_lang['setting_tickets.enable_editor_desc'] = 'Ця настройка вмикає вбудований vanilla-редактор на фронтенді для зручної роботи з тікетами та коментарями.';
 $_lang['setting_tickets.editor_config.ticket'] = 'Налаштування редактора тікетів';
-$_lang['setting_tickets.editor_config.ticket_desc'] = 'JSON-масив налаштувань для markItUp. Документація: http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.ticket_desc'] = 'JSON-масив налаштувань вбудованого редактора (підмножина markupSet: openWith/closeWith, multiline, blockWith, replaceWith із промптами [![label:!:default]!], гарячі клавіші key, onTab).';
 $_lang['setting_tickets.editor_config.comment'] = 'Налаштування редактора коментарів';
-$_lang['setting_tickets.editor_config.comment_desc'] = 'JSON-масив налаштувань для markItUp. Документація: http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.comment_desc'] = 'JSON-масив налаштувань вбудованого редактора (підмножина markupSet: openWith/closeWith, multiline, blockWith, replaceWith із промптами [![label:!:default]!], гарячі клавіші key, onTab).';
 
 $_lang['setting_tickets.disable_jevix_default'] = 'Вимикати Jevix за замовчуванням';
 $_lang['setting_tickets.disable_jevix_default_desc'] = 'Значення параметра «Вимкнути Jevix» для нових тікетів.';

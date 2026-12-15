@@ -16,7 +16,7 @@
 	overflow:hidden;
 	background-color:#CCC;
 }
-.markItUpHeader ul a {
+.markItUpHeader ul a, .markItUpHeader ul button {
 	display:block;
 	background-image:url(editor.png);
 	width:20px;
@@ -30,18 +30,22 @@
 only screen and (-moz-min-device-pixel-ratio: 1.5),
 only screen and (-o-min-device-pixel-ratio: 3/2),
 only screen and (min-device-pixel-ratio: 1.5) {
-	.markItUpHeader ul a {
+	.markItUpHeader ul a, .markItUpHeader ul button {
 		background-image: url(editor2x.png);
 	}
 }
-.markItUp .btn-bold a {background-position: 0px 0px;}
-.markItUp .btn-italic a {background-position: -20px 0px;}
-.markItUp .btn-underline a {background-position: -40px 0px;}
-.markItUp .btn-stroke a {background-position: -60px 0px;}
-.markItUp .btn-bulleted a {background-position: -80px 0px;}
-.markItUp .btn-numeric a {background-position: -100px 0px;}
-.markItUp .btn-code a {background-position: -120px 0px;}
-.markItUp .btn-link a {background-position: -140px 0px;}
-.markItUp .btn-picture a {background-position: -160px 0px;}
-.markItUp .btn-cut a {background-position: -180px 0px;}
-.markItUp .btn-quote a {background-position: -200px 0px;}
+.markItUp .btn-bold a, .markItUp .btn-bold button {background-position: 0px 0px;}
+.markItUp .btn-italic a, .markItUp .btn-italic button {background-position: -20px 0px;}
+.markItUp .btn-underline a, .markItUp .btn-underline button {background-position: -40px 0px;}
+.markItUp .btn-stroke a, .markItUp .btn-stroke button {background-position: -60px 0px;}
+.markItUp .btn-bulleted a, .markItUp .btn-bulleted button {background-position: -80px 0px;}
+.markItUp .btn-numeric a, .markItUp .btn-numeric button {background-position: -100px 0px;}
+.markItUp .btn-code a, .markItUp .btn-code button {background-position: -120px 0px;}
+.markItUp .btn-link a, .markItUp .btn-link button {background-position: -140px 0px;}
+.markItUp .btn-picture a, .markItUp .btn-picture button {background-position: -160px 0px;}
+.markItUp .btn-cut a, .markItUp .btn-cut button {background-position: -180px 0px;}
+.markItUp .btn-quote a, .markItUp .btn-quote button {background-position: -200px 0px;}
+
+.markItUpHeader ul button {border:0; cursor:pointer; background-color:transparent; padding:0;}
+.tickets-editor-prompt {clear:both; margin:4px 0; padding:6px; background:#f5f5f5; border:1px solid #ccc;}
+.tickets-editor-prompt-input {margin:0 6px;}

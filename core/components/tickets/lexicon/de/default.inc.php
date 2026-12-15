@@ -111,6 +111,9 @@ $_lang['ticket_comment_remove_confirm'] = 'Sind Sie sicher, dass Sie den <b>Thre
 
 $_lang['ticket_comment_name'] = 'Autor';
 $_lang['ticket_comment_text'] = 'Kommentar';
+$_lang['tickets_editor_toolbar'] = 'Formatierung Symbolleiste';
+$_lang['tickets_editor_ok'] = 'OK';
+$_lang['tickets_editor_cancel'] = 'Abbrechen';
 $_lang['ticket_comment_createdon'] = 'Erstellt am';
 $_lang['ticket_comment_editedon'] = 'Bearbeitet am';
 $_lang['ticket_comment_deletedon'] = 'Gelöscht am';

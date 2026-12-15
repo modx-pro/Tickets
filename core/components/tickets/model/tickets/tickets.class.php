@@ -120,13 +120,18 @@ class Tickets
                 'close_all_message' => $this->modx->lexicon('tickets_message_close_all'),
                 'tpanel' => (int)$this->authenticated,
                 'enable_editor' => (int)$this->modx->getOption('tickets.enable_editor'),
+                'editorLabels' => array(
+                    'toolbar' => $this->modx->lexicon('tickets_editor_toolbar'),
+                    'ok' => $this->modx->lexicon('tickets_editor_ok'),
+                    'cancel' => $this->modx->lexicon('tickets_editor_cancel'),
+                ),
             );
             $this->modx->regClientStartupScript('<script type="text/javascript">if (typeof TicketsConfig == "undefined")  {TicketsConfig=' . json_encode($config_js) . ';} else {MergeConfig=' . json_encode($config_js) . '; for (var attrname in MergeConfig) { TicketsConfig[attrname] = MergeConfig[attrname]; }}</script>',
                 true);
             if ($config_js['enable_editor']) {
                 $this->modx->regClientStartupScript('<script type="text/javascript">TicketsConfig.editor={ticket: ' . $this->modx->getOption('tickets.editor_config.ticket') . ',comment: ' . $this->modx->getOption('tickets.editor_config.comment') . '};</script>',
                     true);
-                $this->modx->regClientScript($this->config['jsUrl'] . 'web/editor/jquery.markitup.js');
+                $this->modx->regClientScript($this->config['jsUrl'] . 'web/editor/tickets-editor.js');
                 $this->modx->regClientCSS($this->config['jsUrl'] . 'web/editor/editor.css');
             }
             $this->initialized[$ctx] = true;
@@ -148,6 +153,8 @@ class Tickets
             if (!empty($js) && preg_match('/\.js/i', $js)) {
                 $this->modx->regClientScript(str_replace($config['pl'], $config['vl'], $js));
             }
+            // Vanilla file-list sorting (replaces jquery.binding glue, #258).
+            $this->modx->regClientScript($this->config['jsUrl'] . 'web/lib/sortable/Sortable.min.js');
         }
 
         return true;

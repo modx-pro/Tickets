@@ -1,5 +1,5 @@
 <h4 id="comment-new-link">
-    <a href="#" class="btn btn-default">[[%ticket_comment_create]]</a>
+    <button type="button" class="btn btn-default">[[%ticket_comment_create]]</button>
 </h4>
 
 <div id="comment-form-placeholder">
@@ -11,7 +11,7 @@
         <input type="hidden" name="form_key" value="[[+formkey]]">
 
         <div class="form-group">
-            <label for="comment-editor"></label>
+            <label for="comment-editor">[[%ticket_comment_text]]</label>
             <textarea name="text" id="comment-editor" cols="30" rows="10" class="form-control"></textarea>
             <span class="error" id="text-error"></span>
         </div>

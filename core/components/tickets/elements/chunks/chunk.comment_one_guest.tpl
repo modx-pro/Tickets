@@ -10,7 +10,7 @@
             <span class="ticket-comment-link"><a href="[[+url]]#comment-[[+id]]">#</a></span>
 
             [[+has_parent]]
-            <span class="ticket-comment-down"><a href="#" data-child="">&darr;</a></span>
+            <span class="ticket-comment-down"><button type="button" data-child="" aria-label="&darr;">&darr;</button></span>
 
             <span class="ticket-comment-rating inactive">
                 <span class="rating[[+rating_positive]][[+rating_negative]]">

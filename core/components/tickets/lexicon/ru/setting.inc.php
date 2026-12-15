@@ -28,12 +28,12 @@ $_lang['setting_tickets.ticket_show_in_tree_default_desc'] = 'Включите �
 $_lang['setting_tickets.section_content_default']  = 'Содержимое секций тикетов по умолчанию';
 $_lang['setting_tickets.section_content_default_desc'] = 'Контент новой секции тикетов. По умолчанию поле пустое.';
 
-$_lang['setting_tickets.enable_editor'] = 'Редактор "markItUp"';
-$_lang['setting_tickets.enable_editor_desc'] = 'Эта настройка активирует редактор "markItUp" на фронтенде, для удобной работы с тикетами и комментариями.';
+$_lang['setting_tickets.enable_editor'] = 'Встроенный редактор (TicketsEditor)';
+$_lang['setting_tickets.enable_editor_desc'] = 'Эта настройка включает встроенный vanilla-редактор на фронтенде для удобной работы с тикетами и комментариями.';
 $_lang['setting_tickets.editor_config.ticket'] = 'Настройки редактора тикетов';
-$_lang['setting_tickets.editor_config.ticket_desc'] = 'Массив, закодированный в JSON для передачи в "markItUp". Подробности тут - http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.ticket_desc'] = 'Массив в JSON для встроенного редактора (подмножество markupSet: openWith/closeWith, multiline, blockWith, replaceWith с промптами [![label:!:default]!], горячие клавиши key, onTab).';
 $_lang['setting_tickets.editor_config.comment'] = 'Настройки редактора комментариев';
-$_lang['setting_tickets.editor_config.comment_desc'] = 'Массив, закодированный в JSON для передачи в "markItUp". Подробности тут - http://markitup.jaysalvat.com/documentation/';
+$_lang['setting_tickets.editor_config.comment_desc'] = 'Массив в JSON для встроенного редактора (подмножество markupSet: openWith/closeWith, multiline, blockWith, replaceWith с промптами [![label:!:default]!], горячие клавиши key, onTab).';
 
 $_lang['setting_tickets.disable_jevix_default'] = 'Отключать Jevix по умолчанию';
 $_lang['setting_tickets.disable_jevix_default_desc'] = 'Эта настройка включает или отключает параметр "Отключить Jevix" по умолчанию у новых тикетов.';
