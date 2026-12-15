@@ -94,6 +94,37 @@ class SmokeSnippetsTest extends ModxTestCase
         parent::tearDown();
     }
 
+    /**
+     * TEMP diagnostic (remove after the fixture visibility issue is
+     * understood): dumps the persisted fixture fields and counts
+     * that list snippets should match.
+     */
+    public function testDebugFixtureVisibility(): void
+    {
+        $ticket = self::$modx->getObject('Ticket', $this->ticketId);
+        $section = self::$modx->getObject('TicketsSection', $this->sectionId);
+        $fields = array(
+            'ticket_class_key' => $ticket->get('class_key'),
+            'ticket_published' => $ticket->get('published'),
+            'ticket_publishedon' => $ticket->get('publishedon'),
+            'ticket_deleted' => $ticket->get('deleted'),
+            'ticket_hidemenu' => $ticket->get('hidemenu'),
+            'ticket_context_key' => $ticket->get('context_key'),
+            'ticket_parent' => $ticket->get('parent'),
+            'ticket_uri' => $ticket->get('uri'),
+            'ticket_template' => $ticket->get('template'),
+            'section_class_key' => $section->get('class_key'),
+            'section_published' => $section->get('published'),
+            'count_ticket_class' => self::$modx->getCount('Ticket', array('class_key' => 'Ticket')),
+            'count_ticket_parent' => self::$modx->getCount('Ticket', array('parent' => $this->sectionId)),
+            'ids_getTickets' => $this->runTicketsSnippet('getTickets', array(
+                'parents' => $this->sectionId,
+                'returnIds' => 1,
+            )),
+        );
+        $this->assertSame('Ticket', $ticket->get('class_key'), 'DEBUG fixture: ' . json_encode($fields));
+    }
+
     public function testSmokeGetTickets(): void
     {
         // Default packaged chunk (tpl.Tickets.list.row) renders
