@@ -1,0 +1,277 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: PHP lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.0", "8.1", "8.2"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Lint sources
+        run: find core/components/tickets -name '*.php' -not -path '*/vendor/*' -not -path '*/tests/tmp/*' -exec php -l {} +
+
+  unit:
+    name: Unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.0", "8.1", "8.2"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+      - name: Install
+        working-directory: core/components/tickets
+        run: composer install --no-interaction --prefer-dist
+      - name: Unit tests
+        working-directory: core/components/tickets
+        run: composer test
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.0", "8.1", "8.2"]
+    services:
+      # MariaDB is the typical MODX 2 target stack; its default
+      # sql_mode has no ONLY_FULL_GROUP_BY (MySQL 8 default breaks
+      # the snippets' GROUP BY queries — tracked separately).
+      mysql:
+        image: mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: modx
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Checkout pdoTools dependency (MODX 2)
+        uses: actions/checkout@v5
+        with:
+          repository: modx-pro/pdoTools
+          path: pdotools-src
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mysqli, gd, zip, json, xml, mbstring, curl, tokenizer
+          coverage: none
+          tools: composer
+      - name: Install package deps
+        working-directory: core/components/tickets
+        run: composer install --no-interaction --prefer-dist
+      - name: Download MODX 2.8.8-pl
+        run: |
+          curl -fsSL -o modx.zip https://modx.s3.amazonaws.com/releases/2.8.8/modx-2.8.8-pl.zip
+          unzip -q modx.zip
+          mv modx-2.8.8-pl modx
+          rm modx.zip
+      - name: Install MODX (CLI)
+        working-directory: modx
+        env:
+          MODX_ROOT: ${{ github.workspace }}/modx
+        run: |
+          cat > setup/config.xml <<XML
+          <modx>
+            <database_type>mysql</database_type>
+            <database_server>127.0.0.1</database_server>
+            <database>modx</database>
+            <database_user>root</database_user>
+            <database_password>root</database_password>
+            <database_connection_charset>utf8mb4</database_connection_charset>
+            <database_charset>utf8mb4</database_charset>
+            <database_collation>utf8mb4_unicode_ci</database_collation>
+            <table_prefix>modx_</table_prefix>
+            <https_port>443</https_port>
+            <http_host>localhost</http_host>
+            <inplace>0</inplace>
+            <unpacked>0</unpacked>
+            <language>en</language>
+            <cmsadmin>admin</cmsadmin>
+            <cmspassword>AdminAdmin1</cmspassword>
+            <cmsadminemail>admin@example.com</cmsadminemail>
+            <core_path>${MODX_ROOT}/core/</core_path>
+            <context_mgr_path>${MODX_ROOT}/manager/</context_mgr_path>
+            <context_mgr_url>/manager/</context_mgr_url>
+            <context_connectors_path>${MODX_ROOT}/connectors/</context_connectors_path>
+            <context_connectors_url>/</context_connectors_url>
+            <remove_setup_directory>0</remove_setup_directory>
+          </modx>
+          XML
+          sed -i 's/^[[:space:]]*//' setup/config.xml
+          php setup/index.php --installmode=new --config="${MODX_ROOT}/setup/config.xml"
+          test -f core/config/config.inc.php
+      - name: Install pdoTools build deps (Fenom security patch)
+        working-directory: pdotools-src/core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
+      - name: Build and install pdoTools (auto-install)
+        run: |
+          sed -i "s/define('PKG_AUTO_INSTALL', false)/define('PKG_AUTO_INSTALL', true)/" pdotools-src/_build/build.config.php
+          php -r '$_SERVER["MODX_BASE_PATH"] = getenv("GITHUB_WORKSPACE") . "/modx/"; require getenv("GITHUB_WORKSPACE") . "/pdotools-src/_build/build.transport.php";'
+      - name: Build and install Tickets (auto-install)
+        run: php _build/ci-install-package.php
+      - name: Integration tests
+        working-directory: core/components/tickets
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: composer test:integration
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: pcov
+          tools: composer
+      - name: Install
+        working-directory: core/components/tickets
+        run: composer install --no-interaction --prefer-dist
+      - name: Unit coverage
+        working-directory: core/components/tickets
+        run: composer test:coverage
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html
+          path: core/components/tickets/coverage/html
+      - name: Upload to Codecov
+        if: env.CODECOV_TOKEN != ''
+        uses: codecov/codecov-action@v5
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        with:
+          files: core/components/tickets/coverage/clover.xml
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  package:
+    name: Build release package
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: modx
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.1"
+          extensions: pdo_mysql, mysqli, gd, zip, json, xml, mbstring, curl, tokenizer
+          coverage: none
+      - name: Download MODX 2.8.8-pl
+        run: |
+          curl -fsSL -o modx.zip https://modx.s3.amazonaws.com/releases/2.8.8/modx-2.8.8-pl.zip
+          unzip -q modx.zip
+          mv modx-2.8.8-pl modx
+          rm modx.zip
+      - name: Install MODX (CLI)
+        working-directory: modx
+        env:
+          MODX_ROOT: ${{ github.workspace }}/modx
+        run: |
+          cat > setup/config.xml <<XML
+          <modx>
+            <database_type>mysql</database_type>
+            <database_server>127.0.0.1</database_server>
+            <database>modx</database>
+            <database_user>root</database_user>
+            <database_password>root</database_password>
+            <database_connection_charset>utf8mb4</database_connection_charset>
+            <database_charset>utf8mb4</database_charset>
+            <database_collation>utf8mb4_unicode_ci</database_collation>
+            <table_prefix>modx_</table_prefix>
+            <https_port>443</https_port>
+            <http_host>localhost</http_host>
+            <inplace>0</inplace>
+            <unpacked>0</unpacked>
+            <language>en</language>
+            <cmsadmin>admin</cmsadmin>
+            <cmspassword>AdminAdmin1</cmspassword>
+            <cmsadminemail>admin@example.com</cmsadminemail>
+            <core_path>${MODX_ROOT}/core/</core_path>
+            <context_mgr_path>${MODX_ROOT}/manager/</context_mgr_path>
+            <context_mgr_url>/manager/</context_mgr_url>
+            <context_connectors_path>${MODX_ROOT}/connectors/</context_connectors_path>
+            <context_connectors_url>/</context_connectors_url>
+            <remove_setup_directory>0</remove_setup_directory>
+          </modx>
+          XML
+          sed -i 's/^[[:space:]]*//' setup/config.xml
+          php setup/index.php --installmode=new --config="${MODX_ROOT}/setup/config.xml"
+          test -f core/config/config.inc.php
+      - name: Disable auto-install for release build
+        run: sed -i "s/define('PKG_AUTO_INSTALL', true)/define('PKG_AUTO_INSTALL', false)/" _build/build.config.php
+      - name: Build transport package
+        env:
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          php -r '
+          $_SERVER["MODX_BASE_PATH"] = getenv("WORKSPACE") . "/modx/";
+          require getenv("WORKSPACE") . "/_build/build.transport.php";
+          '
+      - name: Collect transport package and verify manifest
+        run: |
+          find modx/core/packages -name 'tickets-*.transport.zip' -exec cp -t . {} +
+          ls -la tickets-*.transport.zip
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          zpath = glob.glob('tickets-*.transport.zip')[0]
+          needle = b'xPDO\\Transport\\xPDOObjectVehicle'
+          with zipfile.ZipFile(zpath) as zf:
+              manifests = [
+                  n for n in zf.namelist()
+                  if n.endswith('manifest.php') or n.endswith('/manifest') or n == 'manifest'
+              ]
+              if not manifests:
+                  print('ERROR: no manifest in transport zip', file=sys.stderr)
+                  sys.exit(1)
+              for name in manifests:
+                  data = zf.read(name)
+                  if needle in data:
+                      print('ERROR: namespaced vehicle class in ' + name, file=sys.stderr)
+                      sys.exit(1)
+                  print('OK: ' + name + ' has no namespaced xPDOObjectVehicle')
+          print('package ready:', zpath)
+          PY
+
