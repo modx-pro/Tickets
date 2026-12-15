@@ -81,6 +81,12 @@ jobs:
           repository: modx-pro/pdoTools
           ref: v2.14.1
           path: pdotools-src
+      - name: Checkout Jevix dependency (real sanitizer for regression tests)
+        uses: actions/checkout@v5
+        with:
+          repository: modx-pro/modx-jevix
+          ref: v1.3.3-pl
+          path: jevix-src
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -138,6 +144,9 @@ jobs:
         run: |
           sed -i "s/define('PKG_AUTO_INSTALL', false)/define('PKG_AUTO_INSTALL', true)/" pdotools-src/_build/build.config.php
           php -r '$_SERVER["MODX_BASE_PATH"] = getenv("GITHUB_WORKSPACE") . "/modx/"; require getenv("GITHUB_WORKSPACE") . "/pdotools-src/_build/build.transport.php";'
+      - name: Build and install Jevix (auto-install)
+        run: |
+          php -r '$_SERVER["MODX_BASE_PATH"] = getenv("GITHUB_WORKSPACE") . "/modx/"; require getenv("GITHUB_WORKSPACE") . "/jevix-src/_build/build.transport.php";'
       - name: Build and install Tickets (auto-install)
         run: php _build/ci-install-package.php
       - name: Integration tests
@@ -145,6 +154,10 @@ jobs:
         env:
           MODX_TEST_BASE: ${{ github.workspace }}/modx/
         run: composer test:integration
+      - name: HTTP smoke (action.php CSRF end-to-end)
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: php core/components/tickets/tests/Integration/http-smoke.php
 
   coverage:
     name: Coverage

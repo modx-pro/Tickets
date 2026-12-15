@@ -12,6 +12,12 @@ if (!function_exists('installPackage')) {
         ) {
             $provider = $modx->getObject('transport.modTransportProvider', 1);
         }
+        if (!$provider) {
+            return array(
+                'success' => 0,
+                'message' => "Could not find a package provider to install <b>{$packageName}</b>.",
+            );
+        }
 
         $modx->getVersionData();
         $productVersion = $modx->version['code_name'] . '-' . $modx->version['full_version'];
@@ -87,7 +93,10 @@ if (!function_exists('installPackage')) {
             );
         }
 
-        return true;
+        return array(
+            'success' => 0,
+            'message' => "Could not find <b>{$packageName}</b> in MODX repository",
+        );
     }
 }
 
@@ -149,6 +158,9 @@ if ($transport->xpdo) {
                 }
                 $modx->log(modX::LOG_LEVEL_INFO, "Trying to install <b>{$package_name}</b>. Please wait...");
                 $response = installPackage($package_name);
+                if (!is_array($response)) {
+                    $response = array('success' => (bool)$response, 'message' => '');
+                }
                 $level = $response['success']
                     ? modX::LOG_LEVEL_INFO
                     : modX::LOG_LEVEL_ERROR;

@@ -19,6 +19,12 @@ abstract class ModxTestCase extends TestCase
     /** @var modX|null */
     protected static $modx;
 
+    /** @var mixed guest user captured right after initialize */
+    private static $initialUser;
+
+    /** @var mixed site_start resource captured right after initialize */
+    private static $initialResource;
+
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
@@ -41,16 +47,38 @@ abstract class ModxTestCase extends TestCase
             $modx->resource = $resource;
         }
         self::$modx = $modx;
+        self::$initialUser = $modx->user;
+        self::$initialResource = $modx->resource;
 
         self::ensureJevixFixture();
     }
 
     /**
+     * Restore the user/session/resource state captured at class setup,
+     * so suites that switch users (regression flows) cannot pollute
+     * later classes sharing this process (#274 F6).
+     */
+    public static function tearDownAfterClass(): void
+    {
+        parent::tearDownAfterClass();
+        if (self::$modx) {
+            if (self::$initialUser) {
+                self::$modx->user = self::$initialUser;
+            }
+            if (self::$initialResource) {
+                self::$modx->resource = self::$initialResource;
+            }
+            $_SESSION['modx.user.contextTokens'] = array();
+            unset($_SESSION['webValidated'], $_SESSION['mgrValidated'], $_SESSION['TicketsCsrfToken']);
+        }
+    }
+
+    /**
      * Tickets refuses to save comments without a Jevix snippet
      * (fail-closed since 1.14.2). CI installs the real Jevix extra
-     * when available; for smoke purposes a pass-through snippet
-     * fixture is enough — sanitization itself is covered by the
-     * unit contract test, never by this fixture in production data.
+     * (modx-pro/modx-jevix) before Tickets; this pass-through fixture
+     * is only a fallback for local runs without it — sanitization
+     * assertions detect and skip when the fixture is in use.
      */
     private static function ensureJevixFixture(): void
     {
