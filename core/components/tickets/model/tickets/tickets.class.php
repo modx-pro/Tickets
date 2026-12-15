@@ -917,7 +917,7 @@ class Tickets
                 $q->sortby('`TicketComment`.`id`', 'ASC');
                 // Bounded fetch: probe one extra row for has_more (#255).
                 $q->limit(101);
-                $q->select($this->modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw')));
+                $q->select($this->modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw'), true));
                 $q->select($this->modx->getSelectColumns('modUser', 'User', '', array('username')));
                 $q->select($this->modx->getSelectColumns('modUserProfile', 'Profile', '', array('id'), true));
 
