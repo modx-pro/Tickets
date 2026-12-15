@@ -154,10 +154,23 @@ $default = array(
     'nestedChunkPrefix' => 'tickets_',
 );
 
+// Optional bound for tree mode (#277): fetch only the newest
+// N comments (id DESC + limit), then restore ASC order so parents
+// still precede children during tree building. Flat-mode
+// limit/offset pagination is unaffected.
+$maxComments = isset($scriptProperties['maxComments']) ? (int)$scriptProperties['maxComments'] : 0;
+if ($maxComments > 0 && $threadTree) {
+    $scriptProperties['sortdir'] = 'DESC';
+    $scriptProperties['limit'] = $maxComments;
+}
+
 // Merge all properties and run!
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
 $pdoFetch->addTime('Query parameters prepared.');
 $rows = $pdoFetch->run();
+if ($maxComments > 0 && $threadTree && is_array($rows)) {
+    $rows = array_reverse($rows);
+}
 
 // Processing rows
 $output = $commentsThread = null;

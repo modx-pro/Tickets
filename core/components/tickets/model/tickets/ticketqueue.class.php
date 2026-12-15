@@ -4,9 +4,11 @@ class TicketQueue extends xPDOSimpleObject
 {
 
     /**
-     * @return bool|string
+     * @param modUser|null $user - preloaded user (cron batch preload, #277)
+     * @param modUserProfile|null $profile - preloaded profile matching $user
+     * @return bool
      */
-    public function Send()
+    public function Send($user = null, $profile = null)
     {
         /** @var modPHPMailer $mail */
         $mail = $this->xpdo->getService('mail', 'mail.modPHPMailer');
@@ -25,8 +27,11 @@ class TicketQueue extends xPDOSimpleObject
         );
 
         $email = $this->get('email');
-        if ($user = $this->getOne('User')) {
-            $profile = $user->getOne('Profile');
+        if (func_num_args() === 0) {
+            $user = $this->getOne('User');
+            $profile = $user ? $user->getOne('Profile') : null;
+        }
+        if ($user) {
             if (!$user->get('active') || !$profile || $profile->get('blocked')) {
                 $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
                     '[Tickets] TicketQueue letter #' . $this->get('id') . ' skipped: user is not active.');

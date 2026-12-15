@@ -145,6 +145,10 @@ $tmp = array(
         'type' => 'numberfield',
         'value' => 0,
     ),
+    'maxComments' => array(
+        'type' => 'numberfield',
+        'value' => 0,
+    ),
     'offset' => array(
         'type' => 'numberfield',
         'value' => 0,

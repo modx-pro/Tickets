@@ -1280,7 +1280,8 @@ class Tickets
             if ($bcc = $this->modx->getOption('tickets.mail_bcc')) {
                 $bcc = array_map('trim', explode(',', $bcc));
                 if (!empty($bcc)) {
-                    foreach ($bcc as $uid) {
+                    $bccBody = null;
+                foreach ($bcc as $uid) {
                         if ($uid == $ticket['createdby']) {
                             continue;
                         }
@@ -1401,14 +1402,19 @@ class Tickets
                     if ($published && (in_array($uid, $sent) || $uid == $owner_uid || $uid == $comment['createdby'])) {
                         continue;
                     }
+                    // Same template + same $comment for every BCC
+                    // recipient: render once per run (#277).
+                    if ($bccBody === null) {
+                        $bccBody = $this->getChunk(
+                            !$published ? $this->config['tplCommentEmailUnpublished'] : $this->config['tplCommentEmailBcc'],
+                            $comment, false);
+                    }
                     $this->addQueue(
                         $uid,
                         !$published
                             ? $this->modx->lexicon('ticket_comment_email_unpublished_bcc', $comment)
                             : $this->modx->lexicon('ticket_comment_email_bcc', $comment),
-                        !$published
-                            ? $this->getChunk($this->config['tplCommentEmailUnpublished'], $comment, false)
-                            : $this->getChunk($this->config['tplCommentEmailBcc'], $comment, false)
+                        $bccBody
                     );
                     $sent[] = $uid;
                 }
@@ -1416,22 +1422,30 @@ class Tickets
         }
 
         if ($published) {
+            $ownerBody = null;
+            $subscriptionBody = null;
             if (!empty($subscribers)) {
                 // And send emails to subscribers
                 foreach ($subscribers as $uid) {
                     if (in_array($uid, $sent) || $uid == $comment['createdby']) {
                         continue;
                     } elseif ($uid == $owner_uid) {
+                        if ($ownerBody === null) {
+                            $ownerBody = $this->getChunk($this->config['tplCommentEmailOwner'], $comment, false);
+                        }
                         $this->addQueue(
                             $uid,
                             $this->modx->lexicon('ticket_comment_email_owner', $comment),
-                            $this->getChunk($this->config['tplCommentEmailOwner'], $comment, false)
+                            $ownerBody
                         );
                     } else {
+                        if ($subscriptionBody === null) {
+                            $subscriptionBody = $this->getChunk($this->config['tplCommentEmailSubscription'], $comment, false);
+                        }
                         $this->addQueue(
                             $uid,
                             $this->modx->lexicon('ticket_comment_email_subscription', $comment),
-                            $this->getChunk($this->config['tplCommentEmailSubscription'], $comment, false)
+                            $subscriptionBody
                         );
                     }
                 }
