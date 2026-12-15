@@ -5,6 +5,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-15
+
+Функциональный релиз: фронтенд переписан на vanilla JS без jQuery (кастомный редактор на месте markItUp, тосты с aria-live, автосейв черновиков, fetch), пакетное ускорение листингов и ленты свежих комментариев, индексы выборок, параметр `maxComments` у `TicketComments` и доработанная почтовая очередь (атомарный claim, render-once). Обновление — только через апгрейд пакета: резолвер добавляет индексы и поле `attempts`, деплой файлов без апгрейда остановит очередь писем. Бандл jQuery удалён, см. Removed.
+
 ### Added
 
 - Индексы выборок: `tickets_comments` (`createdby,deleted,published,createdon` и `thread,published,deleted,createdon`), `tickets_stars`/`tickets_votes` (`createdby,class,id`), `tickets_mail_queues` (`timestamp,id`) и поле `attempts` в очереди писем (#251, #253, #257). Поле `attempts` добавляет резолвер при обновлении пакета — деплой файлов без обновления остановит очередь писем до запуска апгрейда.

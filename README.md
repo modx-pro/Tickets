@@ -11,7 +11,7 @@ Tickets is a blogging system with threaded comments for [MODX Revolution](https:
 
 **Documentation:** [docs.modx.pro/components/tickets](https://docs.modx.pro/components/tickets/) · **Package:** [modstore.pro](https://modstore.pro/packages/users/tickets)
 
-Current release: **1.14.3-pl** (2026-12-15) — security & correctness patch: hardened file uploads, fail-closed Jevix sanitization on all save paths, server-side comment publication rules, disclosure/SQL-injection/CSRF fixes, MySQL 8 compatibility. This line targets MODX 2.x only; a MODX 3 port is planned separately (see issue tracker).
+Current release: **1.15.0-pl** (2026-12-15) — feature release: the front-end is rewritten in vanilla JS without jQuery (custom editor replacing markItUp, aria-live toasts, draft autosave, fetch), listings and the new-comments feed are batched, new indexes plus a `maxComments` bound for `TicketComments`, and a hardened mail queue (atomic claim, render-once). Upgrade through the package manager only — the resolver adds indexes and the queue `attempts` field; the bundled jQuery is removed, sites relying on it must load their own copy. This line targets MODX 2.x only; a MODX 3 port is planned separately (see issue tracker).
 
 ## Contents
 
