@@ -74,19 +74,20 @@ switch ($modx->event->name) {
             return;
         }
 
-        if (empty($_COOKIE[$key])) {
-            if (!empty($_SESSION[$key])) {
-                $guest_key = $_SESSION[$key];
-            } else {
-                $guest_key = $_SESSION[$key] = md5(rand() . time() . rand());
-            }
-            setcookie($key, $guest_key, time() + (86400 * 365), '/');
-        } else {
+        $guest_key = null;
+        if (!empty($_COOKIE[$key]) && preg_match('/^[a-f0-9]{32}$/', $_COOKIE[$key])) {
             $guest_key = $_COOKIE[$key];
+        } elseif (!empty($_SESSION[$key]) && preg_match('/^[a-f0-9]{32}$/', $_SESSION[$key])) {
+            $guest_key = $_SESSION[$key];
         }
-
-        if (empty($_SESSION[$key])) {
-            $_SESSION[$key] = $guest_key;
+        if ($guest_key === null) {
+            // Cryptographically random guest key; a tampered cookie
+            // or session value is regenerated instead of trusted.
+            $guest_key = bin2hex(random_bytes(16));
+        }
+        $_SESSION[$key] = $guest_key;
+        if (empty($_COOKIE[$key]) || $_COOKIE[$key] !== $guest_key) {
+            setcookie($key, $guest_key, time() + (86400 * 365), '/');
         }
 
         if ($authenticated) {

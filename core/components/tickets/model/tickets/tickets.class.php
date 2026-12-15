@@ -1659,15 +1659,21 @@ class Tickets
     {
         $key = 'Tickets_User';
 
+        $resource = (int)$resource;
         if (!$this->authenticated) {
             if (!$this->modx->getOption('tickets.count_guests', false)) {
                 return;
             }
-            $guest_key = $_SESSION[$key];
+            $guest_key = $_SESSION[$key] ?? '';
         } else {
             if (!empty($_SESSION[$key])) {
-                $table = $this->modx->getTableName('TicketView');
-                $this->modx->exec("DELETE FROM {$table} WHERE `uid` = 0 AND `guest_key` = '{$_SESSION[$key]}' AND `parent` = {$resource};");
+                // Bound criteria instead of string interpolation: the
+                // session value originates from a cookie (#237).
+                $this->modx->removeCollection('TicketView', array(
+                    'uid' => 0,
+                    'guest_key' => $_SESSION[$key],
+                    'parent' => $resource,
+                ));
             }
             $guest_key = '';
         }
