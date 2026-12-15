@@ -15,6 +15,7 @@ $xpdo_meta_map['TicketQueue']= array (
     'subject' => '',
     'body' => '',
     'email' => '',
+    'attempts' => 0,
   ),
   'fieldMeta' => 
   array (
@@ -57,6 +58,15 @@ $xpdo_meta_map['TicketQueue']= array (
       'null' => true,
       'default' => '',
     ),
+    'attempts' => 
+    array (
+      'dbtype' => 'int',
+      'precision' => '10',
+      'phptype' => 'integer',
+      'attributes' => 'unsigned',
+      'null' => false,
+      'default' => 0,
+    ),
   ),
   'indexes' => 
   array (
@@ -85,6 +95,28 @@ $xpdo_meta_map['TicketQueue']= array (
       'columns' => 
       array (
         'email' => 
+        array (
+          'length' => '',
+          'collation' => 'A',
+          'null' => false,
+        ),
+      ),
+    ),
+    'timestamp_id' => 
+    array (
+      'alias' => 'timestamp_id',
+      'primary' => false,
+      'unique' => false,
+      'type' => 'BTREE',
+      'columns' => 
+      array (
+        'timestamp' => 
+        array (
+          'length' => '',
+          'collation' => 'A',
+          'null' => false,
+        ),
+        'id' => 
         array (
           'length' => '',
           'collation' => 'A',

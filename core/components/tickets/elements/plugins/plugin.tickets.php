@@ -11,7 +11,11 @@ switch ($modx->event->name) {
     case 'OnDocFormSave':
         /** @var Ticket $resource */
         if ($mode == 'new' && $resource->class_key == "Ticket") {
-            $modx->cacheManager->delete('tickets/latest.tickets');
+            if ($Tickets = $modx->getService('tickets')) {
+                $Tickets->bumpLatestCacheVersion();
+            } else {
+                $modx->cacheManager->delete('tickets/latest.tickets');
+            }
         }
         break;
 

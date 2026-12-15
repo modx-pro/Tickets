@@ -155,6 +155,25 @@ class Tickets
 
 
     /**
+     * Invalidate every TicketLatest cache entry (any &cacheKey) by
+     * bumping the shared version counter; legacy fixed keys are
+     * deleted as well (#254).
+     *
+     * @return int new version
+     */
+    public function bumpLatestCacheVersion()
+    {
+        $version = (int)$this->modx->cacheManager->get('tickets/latest.version');
+        $version++;
+        $this->modx->cacheManager->set('tickets/latest.version', $version);
+        $this->modx->cacheManager->delete('tickets/latest.comments');
+        $this->modx->cacheManager->delete('tickets/latest.tickets');
+
+        return $version;
+    }
+
+
+    /**
      * Shorthand for the call of processor
      *
      * @access public
@@ -272,6 +291,7 @@ class Tickets
             }
             $results['redirect'] = $url;
         }
+        $this->bumpLatestCacheVersion();
 
         return $this->success($message, $results);
     }
@@ -447,6 +467,7 @@ class Tickets
                 $ms2Gallery->syncFiles('tickets', $id, true);
             }
         }
+        $this->bumpLatestCacheVersion();
 
         return $this->success($message, $results);
     }
@@ -469,6 +490,7 @@ class Tickets
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
+                $this->bumpLatestCacheVersion();
                 $data = $response->getObject();
                 $rating = abs($data['rating_plus']) + abs($data['rating_minus']);
                 $data['title'] = $this->modx->lexicon('ticket_rating_total')
@@ -508,6 +530,7 @@ class Tickets
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
+                $this->bumpLatestCacheVersion();
                 $data = $response->getObject();
 
                 return $this->success('', $data);
@@ -678,8 +701,7 @@ class Tickets
                 ? $this->modx->lexicon('ticket_comment_captcha', $this->getCaptcha())
                 : '';
             if ($comment['published']) {
-                $this->modx->cacheManager->delete('tickets/latest.comments');
-                $this->modx->cacheManager->delete('tickets/latest.tickets');
+                $this->bumpLatestCacheVersion();
                 $comment = $this->templateNode($comment, $this->config['tplCommentAuth']);
                 $data['comment'] = preg_replace('/\[\[.*?\]\]/', '', $comment);
 
@@ -709,6 +731,7 @@ class Tickets
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
+                $this->bumpLatestCacheVersion();
                 $data = $response->getObject();
                 $rating = abs($data['rating_plus']) + abs($data['rating_minus']);
                 $data['title'] = $this->modx->lexicon('ticket_rating_total')
@@ -748,6 +771,7 @@ class Tickets
             if ($response->isError()) {
                 return $this->error($response->getMessage());
             } else {
+                $this->bumpLatestCacheVersion();
                 $data = $response->getObject();
 
                 return $this->success('', $data);
@@ -878,6 +902,7 @@ class Tickets
                 $q->leftJoin('modUserProfile', 'Profile', '`Profile`.`internalKey` = `TicketComment`.`createdby`');
                 $q->where(array(
                     '`TicketComment`.`published`' => 1,
+                    '`TicketComment`.`deleted`' => 0,
                     '`TicketComment`.`thread`' => $thread->id,
                     '`TicketComment`.`createdby`:!=' => $this->modx->user->id,
                 ));
@@ -887,26 +912,54 @@ class Tickets
                 ));
 
                 $q->sortby('`TicketComment`.`id`', 'ASC');
-                $q->select($this->modx->getSelectColumns('TicketComment', 'TicketComment'));
+                // Bounded fetch: probe one extra row for has_more (#255).
+                $q->limit(101);
+                $q->select($this->modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw')));
                 $q->select($this->modx->getSelectColumns('modUser', 'User', '', array('username')));
                 $q->select($this->modx->getSelectColumns('modUserProfile', 'Profile', '', array('id'), true));
 
                 $comments = array();
                 if ($q->prepare() && $q->stmt->execute()) {
+                    $fetched = array();
                     while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $fetched[] = $row;
+                    }
+                    $hasMore = count($fetched) > 100;
+                    $fetched = array_slice($fetched, 0, 100);
+
+                    $maxTimestamp = '';
+                    foreach ($fetched as $row) {
                         $row['resource'] = $thread->resource;
                         $row['new_parent'] = $row['parent'];
+                        $rowTimestamp = max((string)$row['createdon'], (string)($row['editedon'] ?? ''));
+                        if ($rowTimestamp > $maxTimestamp) {
+                            $maxTimestamp = $rowTimestamp;
+                        }
 
                         $tmp = $this->templateNode($row);
                         $comments[$row['id']] = $tmp;
                     }
 
-                    if ($log === true) {
-                        $this->logView($thread->resource);
+                    if ($log === true && $maxTimestamp !== '') {
+                        // Advance the watermark to the newest returned
+                        // comment instead of "now": comments arriving
+                        // during processing are not skipped (#255).
+                        $viewKey = array(
+                            'uid' => $this->modx->user->id,
+                            'guest_key' => '',
+                            'parent' => $thread->get('resource'),
+                        );
+                        if (!$view = $this->modx->getObject('TicketView', $viewKey)) {
+                            $view = $this->modx->newObject('TicketView');
+                            $view->fromArray($viewKey, '', true, true);
+                        }
+                        $view->set('timestamp', $maxTimestamp);
+                        $view->save();
                     }
 
                     return $this->success('', array(
                         'comments' => $comments,
+                        'has_more' => $hasMore,
                     ));
                 }
             }

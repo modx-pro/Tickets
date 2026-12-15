@@ -127,6 +127,51 @@ if (!empty($returnIds)) {
 }
 // Processing rows
 $output = array();
+// Batch-load view timestamps and new-comment counts for the whole
+// page instead of two queries per row (#252). Deleted comments are
+// no longer counted as new.
+$viewsByParent = array();
+$newCommentsByTicket = array();
+if ($Tickets->authenticated && !empty($rows) && is_array($rows)) {
+    $ticketIds = array();
+    $threadToTicket = array();
+    foreach ($rows as $row) {
+        $ticketIds[] = (int)$row['id'];
+        if (!empty($row['thread'])) {
+            $threadToTicket[(int)$row['thread']] = (int)$row['id'];
+        }
+    }
+    if (!empty($ticketIds)) {
+        $q = $modx->newQuery('TicketView');
+        $q->select('parent, MAX(timestamp) as timestamp');
+        $q->where(array('parent:IN' => $ticketIds, 'uid' => $modx->user->id));
+        $q->groupby('parent');
+        if ($q->prepare() && $q->stmt->execute()) {
+            while ($viewRow = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
+                $viewsByParent[(int)$viewRow['parent']] = $viewRow['timestamp'];
+            }
+        }
+    }
+    if (!empty($threadToTicket) && !empty($viewsByParent)) {
+        $q = $modx->newQuery('TicketComment');
+        $q->select('thread, createdon');
+        $q->where(array(
+            'published' => 1,
+            'deleted' => 0,
+            'thread:IN' => array_keys($threadToTicket),
+            'createdby:!=' => $modx->user->id,
+            'createdon:>' => min($viewsByParent),
+        ));
+        if ($q->prepare() && $q->stmt->execute()) {
+            while ($commentRow = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
+                $ticketId = $threadToTicket[(int)$commentRow['thread']];
+                if (isset($viewsByParent[$ticketId]) && $commentRow['createdon'] > $viewsByParent[$ticketId]) {
+                    $newCommentsByTicket[$ticketId] = ($newCommentsByTicket[$ticketId] ?? 0) + 1;
+                }
+            }
+        }
+    }
+}
 if (!empty($rows) && is_array($rows)) {
     foreach ($rows as $k => $row) {
         // Handle properties
@@ -198,21 +243,8 @@ if (!empty($rows) && is_array($rows)) {
         // Processing new comments
         $row['comments_anchor'] = '#comments';
         if ($Tickets->authenticated && !empty($row['thread'])) {
-            $last_view = $pdoFetch->getObject('TicketView', array(
-                'parent' => $row['id'],
-                'uid' => $modx->user->id,
-            ), array(
-                'sortby' => 'timestamp',
-                'sortdir' => 'DESC',
-                'limit' => 1,
-            ));
-            if (!empty($last_view['timestamp'])) {
-                $row['new_comments'] = $modx->getCount('TicketComment', array(
-                    'published' => 1,
-                    'thread' => $row['thread'],
-                    'createdon:>' => $last_view['timestamp'],
-                    'createdby:!=' => $modx->user->id,
-                ));
+            if (!empty($viewsByParent[$row['id']])) {
+                $row['new_comments'] = $newCommentsByTicket[$row['id']] ?? 0;
                 if (!empty($row['new_comments'])) {
                     $row['comments_anchor'] = '#first_unread';
                 }

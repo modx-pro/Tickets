@@ -75,6 +75,18 @@
         <index alias="rating" name="rating" primary="false" unique="false" type="BTREE">
             <column key="rating" length="" collation="A" null="false"/>
         </index>
+        <index alias="creator_published_deleted_created" name="creator_published_deleted_created" primary="false" unique="false" type="BTREE">
+            <column key="createdby" length="" collation="A" null="false"/>
+            <column key="published" length="" collation="A" null="false"/>
+            <column key="deleted" length="" collation="A" null="false"/>
+            <column key="createdon" length="" collation="A" null="false"/>
+        </index>
+        <index alias="thread_published_deleted_created" name="thread_published_deleted_created" primary="false" unique="false" type="BTREE">
+            <column key="thread" length="" collation="A" null="false"/>
+            <column key="published" length="" collation="A" null="false"/>
+            <column key="deleted" length="" collation="A" null="false"/>
+            <column key="createdon" length="" collation="A" null="false"/>
+        </index>
 
         <aggregate alias="User" class="modUser" local="createdby" foreign="id" cardinality="one" owner="foreign"/>
         <aggregate alias="UserProfile" class="modUserProfile" local="createdby" foreign="internalKey" cardinality="one"
@@ -169,6 +181,11 @@
         <index alias="owner" name="owner" primary="false" unique="false" type="BTREE">
             <column key="owner" length="" collation="A" null="false"/>
         </index>
+        <index alias="creator_class_id" name="creator_class_id" primary="false" unique="false" type="BTREE">
+            <column key="createdby" length="" collation="A" null="false"/>
+            <column key="class" length="" collation="A" null="false"/>
+            <column key="id" length="" collation="A" null="false"/>
+        </index>
     </object>
 
     <object class="TicketStar" table="tickets_stars" extends="xPDOObject">
@@ -192,6 +209,11 @@
         </index>
         <index alias="owner" name="owner" primary="false" unique="false" type="BTREE">
             <column key="owner" length="" collation="A" null="false"/>
+        </index>
+        <index alias="creator_class_id" name="creator_class_id" primary="false" unique="false" type="BTREE">
+            <column key="createdby" length="" collation="A" null="false"/>
+            <column key="class" length="" collation="A" null="false"/>
+            <column key="id" length="" collation="A" null="false"/>
         </index>
     </object>
 
@@ -218,12 +240,17 @@
         <field key="subject" dbtype="varchar" precision="255" phptype="string" null="true" default=""/>
         <field key="body" dbtype="text" phptype="string" null="true" default=""/>
         <field key="email" dbtype="varchar" precision="255" phptype="string" null="true" default=""/>
+        <field key="attempts" dbtype="int" precision="10" phptype="integer" attributes="unsigned" null="false" default="0"/>
 
         <index alias="uid" name="uid" primary="false" unique="false" type="BTREE">
             <column key="uid" length="" collation="A" null="false"/>
         </index>
         <index alias="email" name="email" primary="false" unique="false" type="BTREE">
             <column key="email" length="" collation="A" null="false"/>
+        </index>
+        <index alias="timestamp_id" name="timestamp_id" primary="false" unique="false" type="BTREE">
+            <column key="timestamp" length="" collation="A" null="false"/>
+            <column key="id" length="" collation="A" null="false"/>
         </index>
 
         <aggregate alias="User" class="modUser" local="uid" foreign="id" cardinality="one" owner="foreign"/>

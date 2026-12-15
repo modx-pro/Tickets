@@ -8,7 +8,10 @@ $ticketsCorePath = $modx->getOption(
 );
 require_once $ticketsCorePath . 'model/tickets/ticketlatestqueries.inc.php';
 
-if (!empty($cacheKey) && $output = $modx->cacheManager->get('tickets/latest.' . $cacheKey)) {
+// Versioned keys: any &cacheKey value is invalidated by bumping
+// the version counter (see Tickets::bumpLatestCacheVersion, #254).
+$latestCacheVersion = (int)$modx->cacheManager->get('tickets/latest.version');
+if (!empty($cacheKey) && $output = $modx->cacheManager->get('tickets/latest.' . $cacheKey . '.v' . $latestCacheVersion)) {
     return $output;
 }
 
@@ -283,7 +286,7 @@ if (empty($outputSeparator)) {
 $output = implode($outputSeparator, $output);
 
 if (!empty($cacheKey)) {
-    $modx->cacheManager->set('tickets/latest.' . $cacheKey, $output, $cacheTime);
+    $modx->cacheManager->set('tickets/latest.' . $cacheKey . '.v' . $latestCacheVersion, $output, $cacheTime);
 }
 
 if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {

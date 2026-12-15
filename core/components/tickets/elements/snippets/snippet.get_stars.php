@@ -12,6 +12,9 @@ unset($scriptProperties['user']);
 $ids = array();
 $q = $modx->newQuery('TicketStar', array('class' => $class, 'createdby' => $user));
 $q->select('id');
+if (!empty($scriptProperties['limit']) && (int)$scriptProperties['limit'] > 0) {
+    $q->limit((int)$scriptProperties['limit']);
+}
 $tstart = microtime(true);
 if ($q->prepare() && $q->stmt->execute()) {
     $modx->queryTime = microtime(true) - $tstart;
