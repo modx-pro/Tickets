@@ -31,6 +31,9 @@ abstract class ModxTestCase extends TestCase
 
         $base = getenv('MODX_TEST_BASE');
         if (!is_string($base) || $base === '' || !defined('MODX_CORE_PATH')) {
+            self::$modx = null;
+            self::$initialUser = null;
+            self::$initialResource = null;
             return;
         }
 
@@ -54,9 +57,11 @@ abstract class ModxTestCase extends TestCase
     }
 
     /**
-     * Restore the user/session/resource state captured at class setup,
-     * so suites that switch users (regression flows) cannot pollute
-     * later classes sharing this process (#274 F6).
+     * Partial reset for single-process suite runs: restores the
+     * captured user/resource and clears auth session flags. The
+     * canonical isolation remains the two-process split in
+     * `composer test:integration` (the unidentified TicketTotal
+     * pollution mechanism is not reproduced here, #274 F6).
      */
     public static function tearDownAfterClass(): void
     {
@@ -70,6 +75,12 @@ abstract class ModxTestCase extends TestCase
             }
             $_SESSION['modx.user.contextTokens'] = array();
             unset($_SESSION['webValidated'], $_SESSION['mgrValidated'], $_SESSION['TicketsCsrfToken']);
+            unset($_SESSION['TicketComments'], $_SESSION['TicketForm']);
+            foreach (array_keys($_SESSION) as $sessionKey) {
+                if (strpos($sessionKey, 'modx.user.') === 0) {
+                    unset($_SESSION[$sessionKey]);
+                }
+            }
         }
     }
 

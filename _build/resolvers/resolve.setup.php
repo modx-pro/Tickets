@@ -27,14 +27,31 @@ if (!function_exists('installPackage')) {
             'query' => $packageName,
         ));
 
-        if (!empty($response)) {
+        if (!empty($response) && !empty($response->response)) {
+            $previousErrorHandling = libxml_use_internal_errors(true);
             $foundPackages = simplexml_load_string($response->response);
+            libxml_use_internal_errors($previousErrorHandling);
+            if ($foundPackages === false) {
+                return array(
+                    'success' => 0,
+                    'message' => "Could not parse repository response for <b>{$packageName}</b>.",
+                );
+            }
             foreach ($foundPackages as $foundPackage) {
                 /** @var modTransportPackage $foundPackage */
                 if ($foundPackage->name == $packageName) {
-                    $sig = explode('-', $foundPackage->signature);
+                    $sig = explode('-', (string)$foundPackage->signature);
+                    if (!isset($sig[1])) {
+                        continue;
+                    }
                     $versionSignature = explode('.', $sig[1]);
-                    $url = $foundPackage->location;
+                    $url = trim((string)$foundPackage->location);
+                    if ($url === '') {
+                        return array(
+                            'success' => 0,
+                            'message' => "Could not download package <b>{$packageName}</b>.",
+                        );
+                    }
 
                     if (!downloadPackage($url,
                         $modx->getOption('core_path') . 'packages/' . $foundPackage->signature . '.transport.zip')

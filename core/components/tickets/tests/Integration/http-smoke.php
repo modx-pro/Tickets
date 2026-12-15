@@ -63,7 +63,12 @@ $pageId = (int)$response->response['object']['id'];
 $threadName = 'resource-' . $pageId;
 $commentId = 0;
 
-$cleanup = function () use ($modx, $pageId, &$commentId) {
+$cleanedUp = false;
+$cleanup = function () use ($modx, $pageId, &$commentId, &$cleanedUp) {
+    if ($cleanedUp) {
+        return;
+    }
+    $cleanedUp = true;
     if ($commentId && $comment = $modx->getObject('TicketComment', $commentId)) {
         $comment->remove();
     }
@@ -77,8 +82,17 @@ $cleanup = function () use ($modx, $pageId, &$commentId) {
 
 // Built-in PHP server with a minimal router (friendly URLs off is
 // fine: index.php?id= works either way, router passes through).
-$port = 18765;
-$router = tempnam(sys_get_temp_dir(), 'tkt_router_') . '.php';
+$socket = stream_socket_server('tcp://127.0.0.1:0');
+if (!$socket) {
+    $cleanup();
+    $fail('could not allocate a free TCP port');
+}
+$sockName = stream_socket_get_name($socket, false);
+fclose($socket);
+$port = (int)substr($sockName, strrpos($sockName, ':') + 1);
+$probeSuffix = bin2hex(random_bytes(4));
+$routerBase = tempnam(sys_get_temp_dir(), 'tkt_router_');
+$router = $routerBase . '.php';
 file_put_contents($router, <<<'PHP'
 <?php
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -89,19 +103,24 @@ if ($path !== '/' && is_file($file)) {
 require $_SERVER['DOCUMENT_ROOT'] . '/index.php';
 PHP
 );
+@unlink($routerBase);
 $server = proc_open(
     array(PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $base, $router),
-    array(0 => array('pipe', 'r'), 1 => array('file', '/tmp/tkt_http_smoke_server.log', 'a'), 2 => array('file', '/tmp/tkt_http_smoke_server.log', 'a')),
+    array(0 => array('pipe', 'r'), 1 => array('file', sys_get_temp_dir() . '/tkt_http_smoke_server.log', 'a'), 2 => array('file', sys_get_temp_dir() . '/tkt_http_smoke_server.log', 'a')),
     $pipes
 );
 if (!is_resource($server)) {
     $cleanup();
     $fail('could not start php built-in server');
 }
-register_shutdown_function(function () use ($server, $router) {
-    proc_terminate($server);
-    proc_close($server);
+register_shutdown_function(function () use (&$server, &$router, &$jar, $cleanup) {
+    if (is_resource($server)) {
+        proc_terminate($server);
+        proc_close($server);
+    }
+    $cleanup();
     @unlink($router);
+    @unlink($jar);
 });
 
 $jar = tempnam(sys_get_temp_dir(), 'tkt_cookies_');
@@ -124,28 +143,30 @@ $http = function ($method, $url, $post = null) use ($jar) {
     $error = curl_error($ch);
     curl_close($ch);
     if ($error) {
-        return array(0, '');
+        return array(0, '', $error);
     }
 
-    return array($code, (string)$body);
+    return array($code, (string)$body, '');
 };
 
 // Wait for the server to accept connections, then render the page.
 $html = '';
+$curlError = '';
 for ($i = 0; $i < 30; $i++) {
-    list($code, $html) = $http('GET', $pageUrl);
+    list($code, $html, $curlError) = $http('GET', $pageUrl);
     if ($code === 200 && $html !== '') {
         break;
     }
     usleep(500000);
 }
 if ($code !== 200) {
-    $cleanup();
-    $fail("page render failed with HTTP {$code}");
+    $serverLog = @file_get_contents(sys_get_temp_dir() . '/tkt_http_smoke_server.log');
+    $logTail = $serverLog ? substr($serverLog, -600) : '(no server log)';
+    $fail("page render failed with HTTP {$code}" . ($curlError ? " (curl: {$curlError})" : '') . "; server log tail: {$logTail}");
 }
-if (strpos($html, 'TicketComments') === false && strpos($html, 'comments') === false) {
+if (strpos($html, 'TicketsConfig') === false) {
     $cleanup();
-    $fail('rendered page does not look like a TicketComments page');
+    $fail('rendered page does not contain TicketsConfig (snippets not initialized)');
 }
 if (!preg_match('/"csrfToken"\s*:\s*"([a-f0-9]{32,})"/', $html, $m)) {
     $cleanup();
@@ -159,14 +180,18 @@ list($code, $body) = $http('POST', $actionUrl, array(
     'action' => 'comment/save',
     'thread' => $threadName,
     'parent' => 0,
-    'text' => 'HttpSmokeNoToken',
+    'text' => 'HttpSmokeNoToken' . $probeSuffix,
     'name' => 'Smoke Guest',
     'email' => 'smoke@example.test',
 ));
 $decoded = json_decode($body, true);
-if (!empty($decoded['success'])) {
+if (!empty($decoded['success']) || strpos((string)($decoded['message'] ?? ''), 'Access denied') === false) {
     $cleanup();
-    $fail('comment/save without csrf_token was accepted: ' . $body);
+    $fail('comment/save without csrf_token was not denied with access_denied: ' . $body);
+}
+if ($modx->getObject('TicketComment', array('raw' => 'HttpSmokeNoToken' . $probeSuffix))) {
+    $cleanup();
+    $fail('comment/save without csrf_token created a comment row');
 }
 echo "HTTP_SMOKE mutation without token denied\n";
 
@@ -175,7 +200,7 @@ list($code, $body) = $http('POST', $actionUrl, array(
     'action' => 'comment/save',
     'thread' => $threadName,
     'parent' => 0,
-    'text' => 'HttpSmokeWithToken',
+    'text' => 'HttpSmokeWithToken' . $probeSuffix,
     'name' => 'Smoke Guest',
     'email' => 'smoke@example.test',
     'csrf_token' => $token,
@@ -185,19 +210,30 @@ if (empty($decoded['success'])) {
     $cleanup();
     $fail('comment/save with csrf_token failed: ' . $body);
 }
-$comment = $modx->getObject('TicketComment', array('raw' => 'HttpSmokeWithToken'));
+$comment = $modx->getObject('TicketComment', array('raw' => 'HttpSmokeWithToken' . $probeSuffix));
 if (!$comment) {
     $cleanup();
     $fail('comment created via HTTP not found in DB');
 }
 $commentId = (int)$comment->get('id');
+if (empty($decoded['data']['id']) || (int)$decoded['data']['id'] !== $commentId) {
+    $cleanup();
+    $fail('saveComment success payload does not carry the comment id');
+}
 echo "HTTP_SMOKE mutation with token accepted (comment #{$commentId})\n";
 
 // 3) GET mutation (vote) must be denied even with a valid session.
+// The access_denied message proves the CSRF layer fired (action.php
+// dies before dispatch); the rating check proves no vote landed.
+$ratingBefore = (int)$modx->getObject('TicketComment', $commentId)->get('rating');
 list($code, $body) = $http('GET', $actionUrl . '?action=comment/vote&id=' . $commentId . '&value=1');
 $decoded = json_decode($body, true);
-if (!empty($decoded['success'])) {
-    $fail('GET comment/vote mutation was accepted');
+if (!empty($decoded['success']) || strpos((string)($decoded['message'] ?? ''), 'Access denied') === false) {
+    $fail('GET comment/vote mutation was not denied with access_denied: ' . $body);
+}
+$ratingAfter = (int)$modx->getObject('TicketComment', $commentId)->get('rating');
+if ($ratingAfter !== $ratingBefore) {
+    $fail('GET comment/vote changed the comment rating');
 }
 echo "HTTP_SMOKE GET mutation denied\n";
 

@@ -656,6 +656,7 @@ class Tickets
             return $this->error($response->getMessage(), $response->getFieldErrors());
         } else {
             $comment = $response->getObject();
+            $commentId = isset($comment['id']) ? (int)$comment['id'] : 0;
             $comment['mode'] = 'save';
             $comment['new_parent'] = $data['parent'];
             $comment['resource'] = $this->config['resource'];
@@ -672,7 +673,7 @@ class Tickets
                 $this->sendCommentMails($comment);
             }
 
-            $data = array('id' => isset($comment['id']) ? (int)$comment['id'] : 0);
+            $data = array('id' => $commentId);
             $data['captcha'] = empty($comment['createdby']) && !empty($this->config['enableCaptcha'])
                 ? $this->modx->lexicon('ticket_comment_captcha', $this->getCaptcha())
                 : '';

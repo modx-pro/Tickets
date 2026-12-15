@@ -199,12 +199,12 @@ class RegressionFlowsTest extends ModxTestCase
             'email' => 'guest@example.test',
         ));
         $this->assertTrue($result['success'], 'Guest comment save failed: ' . json_encode($result));
-        // saveComment() success payload carries no comment id (only
-        // captcha/rendered HTML); the processor stores the original
-        // text in `raw`, which is unique per test.
+        // The processor stores the original text in `raw` (unique per
+        // test); the payload id must point at that very row (#274 F4).
         $comment = self::$modx->getObject('TicketComment', array('raw' => $text, 'thread' => $this->threadId));
         $this->assertNotEmpty($comment, 'Created comment not found by raw text');
         $commentId = (int)$comment->get('id');
+        $this->assertSame($commentId, (int)($result['data']['id'] ?? 0), 'saveComment payload id mismatch');
         $this->commentIds[] = $commentId;
 
         return $commentId;
