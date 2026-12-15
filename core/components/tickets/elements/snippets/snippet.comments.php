@@ -108,7 +108,9 @@ $select = array(
 );
 if ($Tickets->authenticated) {
     $select['Vote'] = '`Vote`.`value` as `vote`';
-    $select['Star'] = 'COUNT(`Star`.`id`) as `star`';
+    // Star join is unique per (comment, user): MAX replaces COUNT
+    // so no GROUP BY is needed (#263).
+    $select['Star'] = 'MAX(`Star`.`id`) as `star`';
 }
 
 // Add custom parameters
@@ -134,7 +136,9 @@ $default = array(
     'select' => json_encode($select),
     'sortby' => $class . '.id',
     'sortdir' => 'ASC',
-    'groupby' => $class . '.id',
+    // No GROUP BY: all joins are many-to-one and the only aggregate
+    // became MAX() above (MySQL 8 ONLY_FULL_GROUP_BY, #263).
+    'groupby' => '',
     'limit' => 0,
     'fastMode' => true,
     'return' => 'data',

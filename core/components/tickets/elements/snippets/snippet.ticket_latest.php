@@ -174,7 +174,9 @@ if ($action == 'comments') {
     $leftJoin = array(
         'Thread' => array(
             'class' => 'TicketThread',
-            'on' => '`Thread`.`resource` = `Ticket`.`id` AND `Thread`.`deleted` = 0',
+            // Canonical thread only: keeps the join many-to-one so
+            // no GROUP BY is needed (MySQL 8 ONLY_FULL_GROUP_BY, #263).
+            'on' => '`Thread`.`resource` = `Ticket`.`id` AND `Thread`.`name` = CONCAT(\'resource-\', `Ticket`.`id`) AND `Thread`.`deleted` = 0',
         ),
         'Section' => array('class' => 'TicketsSection', 'on' => '`Section`.`id` = `Ticket`.`parent`'),
         'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `Ticket`.`createdby`'),
@@ -189,7 +191,8 @@ if ($action == 'comments') {
         'User' => $modx->getSelectColumns('modUser', 'User', '', array('username')),
         'Profile' => $modx->getSelectColumns('modUserProfile', 'Profile', '', array('id'), true),
     );
-    $groupby = '`Ticket`.`id`';
+    // No GROUP BY: every join is many-to-one (#263).
+    $groupby = '';
 } else {
     return 'Wrong action. You must use "ticket" or "comment".';
 }
