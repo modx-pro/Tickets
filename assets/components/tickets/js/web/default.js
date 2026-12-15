@@ -159,6 +159,24 @@ var Tickets = {
                 });
             }
 
+            // Attach the per-session CSRF token to every action.php
+            // request (submitted forms and standalone posts alike).
+            $.ajaxPrefilter(function (options) {
+                if (TicketsConfig.csrfToken && options.url && options.url.indexOf(TicketsConfig.actionUrl) === 0) {
+                    if (window.FormData && options.data instanceof FormData) {
+                        if (!options.data.has('csrf_token')) {
+                            options.data.append('csrf_token', TicketsConfig.csrfToken);
+                        }
+                    } else if (typeof options.data === 'string') {
+                        options.data += (options.data ? '&' : '') + 'csrf_token=' + encodeURIComponent(TicketsConfig.csrfToken);
+                    } else if (options.data && typeof options.data === 'object') {
+                        options.data.csrf_token = TicketsConfig.csrfToken;
+                    } else {
+                        options.data = {csrf_token: TicketsConfig.csrfToken};
+                    }
+                }
+            });
+
             $.jGrowl.defaults.closerTemplate = '<div>[ ' + TicketsConfig.close_all_message + ' ]</div>';
 
             $('.comments-thread').each(function () {

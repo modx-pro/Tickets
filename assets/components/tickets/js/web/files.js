@@ -20,6 +20,7 @@ Tickets.StartPlupload = function(comment_id = 0) {
             action: $('#ticket-files-container').data('action') || 'ticket/file/upload',
             tid: form.find('[name="tid"]').val(),
             form_key: form.find('[name="form_key"]').val(),
+            csrf_token: TicketsConfig.csrfToken || '',
             ctx: TicketsConfig.ctx || 'web'
         },
         drop_element: 'ticket-files-list',

@@ -279,6 +279,44 @@ class CommentJevixContractTest extends TestCase
         $this->assertFalse($service->Jevix('some text'));
     }
 
+    public function testRunProcessorRejectsGetMutation(): void
+    {
+        $service = new \Tickets($this->modx);
+        $previousMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $response = $service->runProcessor('web/comment/vote', array('id' => 1));
+            $this->assertInstanceOf('modProcessorResponse', $response);
+            $this->assertTrue($response->isError());
+
+            $readOnly = $service->runProcessor('web/comment/get', array('id' => 1));
+            $this->assertSame(array('action' => 'web/comment/get'), $readOnly);
+        } finally {
+            if ($previousMethod === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $previousMethod;
+            }
+        }
+    }
+
+    public function testRunProcessorAllowsPostMutation(): void
+    {
+        $service = new \Tickets($this->modx);
+        $previousMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $result = $service->runProcessor('web/comment/vote', array('id' => 1));
+            $this->assertSame(array('action' => 'web/comment/vote'), $result);
+        } finally {
+            if ($previousMethod === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $previousMethod;
+            }
+        }
+    }
+
     public function testGuestEditRequiresSessionOwnership(): void
     {
         $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
