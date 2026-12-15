@@ -56,6 +56,14 @@ class SmokeSnippetsTest extends ModxTestCase
         $section = self::$modx->getObject('TicketsSection', $this->sectionId);
         $this->assertNotEmpty($section, 'Smoke TicketsSection was not persisted');
         $this->created[] = $section;
+        fwrite(STDERR, "\nDEBUG section pre-fix: " . json_encode(array(
+            'class_key' => $section->get('class_key'),
+            'published' => $section->get('published'),
+            'publishedon' => $section->get('publishedon'),
+            'deleted' => $section->get('deleted'),
+            'context_key' => $section->get('context_key'),
+            'uri' => $section->get('uri'),
+        )) . "\n");
 
         $ticketResponse = self::$modx->runProcessor('resource/create', array(
             'pagetitle' => '__test_smoke_ticket',
@@ -76,6 +84,25 @@ class SmokeSnippetsTest extends ModxTestCase
         $ticket = self::$modx->getObject('Ticket', $this->ticketId);
         $this->assertNotEmpty($ticket, 'Smoke Ticket was not persisted');
         $this->created[] = $ticket;
+        fwrite(STDERR, "\nDEBUG ticket pre-fix: " . json_encode(array(
+            'class_key' => $ticket->get('class_key'),
+            'published' => $ticket->get('published'),
+            'publishedon' => $ticket->get('publishedon'),
+            'deleted' => $ticket->get('deleted'),
+            'hidemenu' => $ticket->get('hidemenu'),
+            'context_key' => $ticket->get('context_key'),
+            'parent' => $ticket->get('parent'),
+            'uri' => $ticket->get('uri'),
+        )) . "\n");
+        // resource/create in API mode runs as guest and may reset
+        // published=0 (no publish_document permission); list
+        // snippets only return published resources, so publish the
+        // fixtures explicitly.
+        foreach (array($section, $ticket) as $fixture) {
+            $fixture->set('published', 1);
+            $fixture->set('publishedon', date('Y-m-d H:i:s'));
+            $fixture->save();
+        }
 
         self::$modx->resource = $ticket;
         self::$modx->cacheManager->clearCache();
@@ -122,7 +149,8 @@ class SmokeSnippetsTest extends ModxTestCase
                 'returnIds' => 1,
             )),
         );
-        $this->assertSame('Ticket', $ticket->get('class_key'), 'DEBUG fixture: ' . json_encode($fields));
+        fwrite(STDERR, "\nDEBUG fixture: " . json_encode($fields) . "\n");
+        $this->assertSame('Ticket', $ticket->get('class_key'));
     }
 
     public function testSmokeGetTickets(): void
