@@ -5,6 +5,10 @@ if (empty($thread)) {
         true);
 }
 $scriptProperties['resource'] = $modx->resource->get('id');
+// pdoTools3 fast mode renders chunks via Fenom, which does not
+// process MODX 2 [[+placeholder]] syntax; force the parser path
+// before the Tickets service (templateNode) and pdoFetch see it.
+$scriptProperties['fastMode'] = false;
 $scriptProperties['snippetPrepareComment'] = $modx->getOption('tickets.snippet_prepare_comment');
 $scriptProperties['commentEditTime'] = $modx->getOption('tickets.comment_edit_time', null, 180);
 
@@ -19,8 +23,7 @@ $tplLoginToComment = $modx->getOption('tplLoginToComment', $scriptProperties, 't
 $outputSeparator = $modx->getOption('outputSeparator', $scriptProperties, "\n");
 
 /** @var Tickets $Tickets */
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $scriptProperties);
+$Tickets = new \Tickets\Tickets($modx, $scriptProperties);
 $Tickets->initialize($modx->context->key, $scriptProperties);
 
 $tplFiles = $Tickets->config['tplFiles'] = $modx->getOption('tplFiles', $scriptProperties, 'tpl.Tickets.comment.form.files');
@@ -35,8 +38,8 @@ $pdoFetch->addTime('pdoTools loaded');
 
 // Prepare Ticket Thread
 /** @var TicketThread $thread */
-if (!$thread = $modx->getObject('TicketThread', array('name' => $scriptProperties['thread']))) {
-    $thread = $modx->newObject('TicketThread');
+if (!$thread = $modx->getObject('tickets\Model\TicketThread', array('name' => $scriptProperties['thread']))) {
+    $thread = $modx->newObject('tickets\Model\TicketThread');
     $thread->fromArray(array(
         'name' => $scriptProperties['thread'],
         'resource' => $modx->resource->get('id'),
@@ -74,12 +77,13 @@ $ratings = array();
 if ($ticket = $thread->getOne('Ticket')) {
     /** @var TicketsSection $section */
     if ($section = $ticket->getOne('Section')) {
-        $ratings = $section->getProperties('ratings');
+        $sectionProperties = $section->get('properties');
+        $ratings = is_array($sectionProperties) ? ($sectionProperties['ratings'] ?? null) : null;
     }
 }
 
 // Prepare query to db
-$class = 'TicketComment';
+$class = 'tickets\Model\TicketComment';
 $where = array();
 if (empty($showUnpublished)) {
     $where['published'] = 1;
@@ -88,31 +92,33 @@ if (empty($showUnpublished)) {
 // Joining tables
 $innerJoin = array(
     'Thread' => array(
-        'class' => 'TicketThread',
+        'class' => 'tickets\Model\TicketThread',
         'on' => '`Thread`.`id` = `TicketComment`.`thread` AND `Thread`.`name` = "' . $thread->get('name') . '"',
     ),
 );
 $leftJoin = array(
-    'User' => array('class' => 'modUser', 'on' => '`User`.`id` = `TicketComment`.`createdby`'),
-    'Profile' => array('class' => 'modUserProfile', 'on' => '`Profile`.`internalKey` = `TicketComment`.`createdby`'),
+    'User' => array('class' => 'MODX\Revolution\modUser', 'on' => '`User`.`id` = `TicketComment`.`createdby`'),
+    'Profile' => array('class' => 'MODX\Revolution\modUserProfile', 'on' => '`Profile`.`internalKey` = `TicketComment`.`createdby`'),
 );
 if ($Tickets->authenticated) {
     $leftJoin['Vote'] = array(
-        'class' => 'TicketVote',
+        'class' => 'tickets\Model\TicketVote',
         'on' => '`Vote`.`id` = `TicketComment`.`id` AND `Vote`.`class` = "TicketComment" AND `Vote`.`createdby` = ' . $modx->user->id,
     );
     $leftJoin['Star'] = array(
-        'class' => 'TicketStar',
+        'class' => 'tickets\Model\TicketStar',
         'on' => '`Star`.`id` = `TicketComment`.`id` AND `Star`.`class` = "TicketComment" AND `Star`.`createdby` = ' . $modx->user->id,
     );
 }
 // Fields to select
 $select = array(
-    'TicketComment' => $modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw'), true) .
+    'TicketComment' => $modx->getSelectColumns('tickets\Model\TicketComment', 'TicketComment', '', array('raw'), true) .
         ', `parent` as `new_parent`',
     'Thread' => '`Thread`.`resource`',
     'User' => '`User`.`username`',
-    'Profile' => $modx->getSelectColumns('modUserProfile', 'Profile', '', array('id', 'email'),
+    // sessionid excluded: pdoTools3's security check rejects any
+    // query touching user tables that mentions sensitive columns.
+    'Profile' => $modx->getSelectColumns('MODX\Revolution\modUserProfile', 'Profile', '', array('id', 'email', 'sessionid'),
             true) . ',`Profile`.`email` as `user_email`',
 );
 if ($Tickets->authenticated) {
@@ -167,6 +173,14 @@ if ($maxComments > 0 && $threadTree) {
     // invariant of the ASC restore below (#277 review).
     $scriptProperties['sortby'] = $class . '.id';
     $scriptProperties['offset'] = 0;
+}
+
+// The authenticated Star select uses MAX(): on strict MySQL
+// (ONLY_FULL_GROUP_BY) an aggregate without GROUP BY rejects the
+// bare columns. Grouping by the comment PK satisfies the mode
+// (all joins are many-to-one), for both pdoTools 2 and 3.
+if (!empty($Tickets->authenticated)) {
+    $scriptProperties['groupby'] = 'TicketComment.id';
 }
 
 // Merge all properties and run!
@@ -238,7 +252,7 @@ if ($commentTotal <= 0) {
     if (empty($showUnpublished)) {
         $countWhere['published'] = 1;
     }
-    $commentTotal = $modx->getCount('TicketComment', $countWhere);
+    $commentTotal = $modx->getCount('tickets\Model\TicketComment', $countWhere);
 }
 if (!empty($rows) && is_array($rows)) {
     $tmp = array();
@@ -288,7 +302,7 @@ if (!empty($allowFiles)) {
         $pls['files'] = $Tickets->getFileComment();
 
         /** @var modMediaSource $source */
-        if ($source = $modx->getObject('sources.modMediaSource', array('id' => $source))) {
+        if ($source = $modx->getObject('MODX\Revolution\Sources\modMediaSource', array('id' => $source))) {
             $properties = $source->getPropertyList();
             $config = array(
                 'size' => !empty($properties['maxUploadSize'])

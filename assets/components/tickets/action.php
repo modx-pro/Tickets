@@ -10,16 +10,23 @@ define('MODX_API_MODE', true);
 /** @noinspection PhpIncludeInspection */
 require_once dirname(dirname(dirname(dirname(__FILE__)))) . '/index.php';
 
-$modx->getService('error', 'error.modError');
+$modx->services->add('error', new \MODX\Revolution\Error\modError($modx));
+$modx->error = $modx->services->get('error');
 $modx->getRequest();
-$modx->setLogLevel(modX::LOG_LEVEL_ERROR);
+$modx->setLogLevel(\MODX\Revolution\modX::LOG_LEVEL_ERROR);
 $modx->setLogTarget('FILE');
 $modx->error->message = null;
+
+// Register the model before any lookup: a failed autoload is cached
+// by Composer for the rest of the request, so calling getObject()
+// before the Tickets service adds the package poisons class loading.
+$corePath = $modx->getOption('tickets.core_path', null, $modx->getOption('core_path') . 'components/tickets/');
+$modx->addPackage('tickets\\Model', $corePath . 'model/', null);
 
 // Get properties
 $properties = array();
 /** @var TicketThread $thread */
-if (!empty($_REQUEST['thread']) && $thread = $modx->getObject('TicketThread', array('name' => $_REQUEST['thread']))) {
+if (!empty($_REQUEST['thread']) && $thread = $modx->getObject('tickets\Model\TicketThread', array('name' => $_REQUEST['thread']))) {
     $properties = $thread->get('properties');
     if (!empty($_REQUEST['form_key']) && isset($_SESSION['TicketForm'][$_REQUEST['form_key']])) {
         $properties = array_merge($_SESSION['TicketForm'][$_REQUEST['form_key']], $properties);
@@ -34,11 +41,11 @@ if (!empty($_REQUEST['thread']) && $thread = $modx->getObject('TicketThread', ar
 $context = 'web';
 if (!empty($thread) && $thread->get('resource') && $object = $thread->getOne('Resource')) {
     $context = $object->get('context_key');
-} elseif (!empty($_REQUEST['section']) && $object = $modx->getObject('modResource', (int)$_REQUEST['section'])) {
+} elseif (!empty($_REQUEST['section']) && $object = $modx->getObject('MODX\Revolution\modResource', (int)$_REQUEST['section'])) {
     $context = $object->get('context_key');
-} elseif (!empty($_REQUEST['parent']) && $object = $modx->getObject('modResource', (int)$_REQUEST['parent'])) {
+} elseif (!empty($_REQUEST['parent']) && $object = $modx->getObject('MODX\Revolution\modResource', (int)$_REQUEST['parent'])) {
     $context = $object->get('context_key');
-} elseif (!empty($_REQUEST['ctx']) && $object = $modx->getObject('modContext', array('key' => $_REQUEST['ctx']))) {
+} elseif (!empty($_REQUEST['ctx']) && $object = $modx->getObject('MODX\Revolution\modContext', array('key' => $_REQUEST['ctx']))) {
     $context = $object->get('key');
 }
 if ($context != 'web') {
@@ -47,10 +54,8 @@ if ($context != 'web') {
 
 /** @var Tickets $Tickets */
 define('MODX_ACTION_MODE', true);
-$Tickets = $modx->getService('tickets', 'Tickets', $modx->getOption('tickets.core_path', null,
-        $modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/', $properties
-);
-if ($modx->error->hasError() || !($Tickets instanceof Tickets)) {
+$Tickets = new \Tickets\Tickets($modx, $properties);
+if ($modx->error->hasError() || !($Tickets instanceof \Tickets\Tickets)) {
     die('Error');
 }
 

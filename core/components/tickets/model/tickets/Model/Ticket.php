@@ -1,6 +1,7 @@
 <?php
 namespace tickets\Model;
 
+use PDO;
 use xPDO\xPDO;
 
 /**
@@ -139,7 +140,7 @@ class Ticket extends \MODX\Revolution\modResource
             }
 
             if (isset($this->_fieldMeta[$k]) && $this->_fieldMeta[$k]['phptype'] == 'string') {
-                $properties = $this->getProperties();
+                $properties = $this->get('properties');
                 if (empty($properties['process_tags']) && !in_array($k, $fields)) {
                     $value = str_replace(
                         array('[', ']', '`', '{', '}'),
@@ -205,7 +206,7 @@ class Ticket extends \MODX\Revolution\modResource
     public function getContent(array $options = array())
     {
         $content = parent::get('content');
-        $properties = $this->getProperties();
+        $properties = $this->get('properties');
 
         if (empty($properties['disable_jevix'])) {
             $content = $this->Jevix($content, false);
@@ -239,7 +240,7 @@ class Ticket extends \MODX\Revolution\modResource
     function Jevix($text, $replaceTags = true)
     {
         /** @var Tickets $Tickets */
-        if ($Tickets = $this->xpdo->getService('Tickets')) {
+        if ($Tickets = $this->xpdo->getService('tickets')) {
             return $Tickets->Jevix($text, 'tickets\Model\Ticket', $replaceTags);
         }
 
@@ -436,7 +437,7 @@ class Ticket extends \MODX\Revolution\modResource
     {
         // Count comments on all threads of this resource (not only resource-{id})
         $q = $this->xpdo->newQuery('tickets\Model\TicketThread', array('resource' => $this->id));
-        $q->leftJoin('tickets\Model\TicketComment', 'tickets\Model\TicketComment',
+        $q->leftJoin('tickets\Model\TicketComment', 'TicketComment',
             "`TicketThread`.`id` = `TicketComment`.`thread` AND `TicketComment`.`published` = 1 AND `TicketComment`.`deleted` = 0");
         $q->select('COUNT(`TicketComment`.`id`) as `comments`');
 
@@ -472,7 +473,7 @@ class Ticket extends \MODX\Revolution\modResource
     {
         $createdon = parent::get('createdon');
         /** @var Tickets $Tickets */
-        if ($Tickets = $this->xpdo->getService('Tickets')) {
+        if ($Tickets = $this->xpdo->getService('tickets')) {
             $createdon = $Tickets->dateFormat($createdon);
         }
 
@@ -517,7 +518,7 @@ class Ticket extends \MODX\Revolution\modResource
         $rating = array('rating' => 0, 'rating_plus' => 0, 'rating_minus' => 0);
 
         $q = $this->xpdo->newQuery('tickets\Model\TicketVote');
-        $q->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketVote.id');
+        $q->innerJoin('tickets\Model\Ticket', 'Ticket', 'Ticket.id = TicketVote.id');
         $q->where(array(
             'class' => 'tickets\Model\Ticket',
             'id' => $this->id,
@@ -620,7 +621,7 @@ class Ticket extends \MODX\Revolution\modResource
         );
 
         /** @var modContentType $contentType */
-        if ($contentType = $this->xpdo->getObject('modContentType', $this->get('content_type'))) {
+        if ($contentType = $this->xpdo->getObject('MODX\Revolution\modContentType', $this->get('content_type'))) {
             $pls['vl'][] = $contentType->getExtension();
         } else {
             $pls['vl'][] = '';
@@ -725,7 +726,7 @@ class Ticket extends \MODX\Revolution\modResource
             && $this->get('content') !== null
         ) {
             $this->_jevixSaving = true;
-            $properties = $this->getProperties();
+            $properties = $this->get('properties');
             if (empty($properties['disable_jevix'])) {
                 $cleanContent = $this->Jevix($this->get('content'), 'tickets\Model\Ticket');
                 if ($cleanContent === false) {

@@ -1,9 +1,11 @@
 <?php
 
-class TicketCommentGetProcessor extends modObjectGetProcessor
+namespace Tickets\Processors\Web\Comment;
+
+class Get extends \MODX\Revolution\Processors\Model\GetProcessor
 {
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $languageTopics = array('tickets:default');
 
 
@@ -59,4 +61,4 @@ class TicketCommentGetProcessor extends modObjectGetProcessor
 
 }
 
-return 'TicketCommentGetProcessor';
+

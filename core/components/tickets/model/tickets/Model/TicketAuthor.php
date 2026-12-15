@@ -1,6 +1,7 @@
 <?php
 namespace tickets\Model;
 
+use PDO;
 use xPDO\xPDO;
 
 /**
@@ -106,7 +107,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
         /** @var TicketAuthorAction $action */
         if ($action = $this->xpdo->getObject('tickets\Model\TicketAuthorAction', $key)) {
             if ($section = $action->getOne('Section')) {
-                if ($ticket = $action->getOne('tickets\Model\Ticket')) {
+                if ($ticket = $action->getOne('Ticket')) {
                     $this->_updateTotal($type, $ticket, $section, 0, true);
                 }
             }
@@ -248,7 +249,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
             'deleted' => 0,
         ));
         $c->innerJoin('tickets\Model\TicketThread', 'Thread');
-        $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = Thread.resource AND Ticket.class_key = "tickets\Model\Ticket"');
+        $c->innerJoin('tickets\Model\Ticket', 'Ticket', 'Ticket.id = Thread.resource AND Ticket.class_key = "tickets\Model\Ticket"');
         $c->select('
             TicketComment.id, TicketComment.createdby, TicketComment.createdon,
             Ticket.id as ticket, Ticket.parent as section
@@ -297,7 +298,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
             'Ticket.published' => 1,
             'Ticket.deleted' => 0,
         ));
-        $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketView.parent AND Ticket.class_key = "tickets\Model\Ticket"');
+        $c->innerJoin('tickets\Model\Ticket', 'Ticket', 'Ticket.id = TicketView.parent AND Ticket.class_key = "tickets\Model\Ticket"');
         $c->select('uid, timestamp, Ticket.id, Ticket.parent as section');
         if ($c->prepare() && $c->stmt->execute()) {
             while ($row = $c->stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -342,7 +343,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
             $c = $this->xpdo->newQuery('tickets\Model\TicketStar', array('owner' => $this->id));
             if ($action == 'star_ticket') {
                 $c->where(array('class' => 'tickets\Model\Ticket'));
-                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketStar.id AND Ticket.class_key = "tickets\Model\Ticket"');
+                $c->innerJoin('tickets\Model\Ticket', 'Ticket', 'Ticket.id = TicketStar.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketStar.id, TicketStar.createdon, TicketStar.createdby,
                     Ticket.id as ticket, Ticket.parent as section
@@ -355,7 +356,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
                 $c->where(array('class' => 'tickets\Model\TicketComment'));
                 $c->innerJoin('tickets\Model\TicketComment', 'Comment', 'Comment.id = TicketStar.id');
                 $c->innerJoin('tickets\Model\TicketThread', 'Thread', 'Thread.id = Comment.thread');
-                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "tickets\Model\Ticket"');
+                $c->innerJoin('tickets\Model\Ticket', 'Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketStar.id, TicketStar.createdon, TicketStar.createdby,
                     Ticket.id as ticket, Ticket.parent as section
@@ -410,7 +411,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
             $c = $this->xpdo->newQuery('tickets\Model\TicketVote', array('owner' => $this->id));
             if ($action == 'vote_ticket') {
                 $c->where(array('class' => 'tickets\Model\Ticket'));
-                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketVote.id AND Ticket.class_key = "tickets\Model\Ticket"');
+                $c->innerJoin('tickets\Model\Ticket', 'Ticket', 'Ticket.id = TicketVote.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketVote.id, TicketVote.createdon, TicketVote.createdby, TicketVote.value,
                     Ticket.id as ticket, Ticket.parent as section, Ticket.createdon as ticket_date
@@ -423,7 +424,7 @@ class TicketAuthor extends \xPDO\Om\xPDOObject
                 $c->where(array('class' => 'tickets\Model\TicketComment'));
                 $c->innerJoin('tickets\Model\TicketComment', 'Comment', 'Comment.id = TicketVote.id');
                 $c->innerJoin('tickets\Model\TicketThread', 'Thread', 'Thread.id = Comment.thread');
-                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "tickets\Model\Ticket"');
+                $c->innerJoin('tickets\Model\Ticket', 'Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketVote.id, TicketVote.createdon, TicketVote.createdby, TicketVote.value, TicketVote.owner,
                     Ticket.id as ticket, Ticket.parent as section, Ticket.createdon as ticket_date
