@@ -89,6 +89,11 @@ class modX
     {
     }
 
+    public function runProcessor($action = '', $data = array(), $options = array())
+    {
+        return array('action' => $action);
+    }
+
     public function getCount($class, $criteria = null)
     {
         if (array_key_exists($class, $this->stubCounts)) {
@@ -150,6 +155,33 @@ class modX
     public function stripTags($value)
     {
         return strip_tags((string)$value);
+    }
+}
+
+class modProcessorResponse
+{
+    public $modx;
+    public $response;
+
+    public function __construct(modX &$modx, $response = array())
+    {
+        $this->modx = &$modx;
+        $this->response = $response;
+    }
+
+    public function isError()
+    {
+        return empty($this->response) || !is_array($this->response) || empty($this->response['success']);
+    }
+
+    public function getMessage()
+    {
+        return isset($this->response['message']) ? $this->response['message'] : '';
+    }
+
+    public function getResponse()
+    {
+        return $this->response;
     }
 }
 

@@ -54,6 +54,25 @@ if ($modx->error->hasError() || !($Tickets instanceof Tickets)) {
     die('Error');
 }
 
+// CSRF protection (#241): state-changing actions require POST and
+// the per-session token issued via TicketsConfig.csrfToken. The
+// legacy form_key is a deterministic snippet-config hash and is
+// not accepted as a substitute. Read-only actions are exempt.
+$readOnlyActions = array('comment/preview', 'ticket/preview', 'comment/get', 'comment/getlist');
+if (!in_array($action, $readOnlyActions, true)) {
+    if (empty($_SESSION['TicketsCsrfToken'])) {
+        $_SESSION['TicketsCsrfToken'] = bin2hex(random_bytes(32));
+    }
+    $tokenValid = isset($_POST['csrf_token'])
+        && hash_equals($_SESSION['TicketsCsrfToken'], (string)$_POST['csrf_token']);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !$tokenValid) {
+        die(json_encode(array(
+            'success' => false,
+            'message' => $modx->lexicon('access_denied'),
+        )));
+    }
+}
+
 switch ($action) {
     case 'comment/preview':
         $response = $Tickets->previewComment($_POST);

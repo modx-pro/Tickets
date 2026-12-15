@@ -106,7 +106,13 @@ class Tickets
 
         $this->config['ctx'] = $ctx;
         if (empty($this->initialized[$ctx])) {
+            // Per-session CSRF token for action.php (#241): generated
+            // once per session, exposed to the web JS via TicketsConfig.
+            if (isset($_SESSION) && empty($_SESSION['TicketsCsrfToken'])) {
+                $_SESSION['TicketsCsrfToken'] = bin2hex(random_bytes(32));
+            }
             $config_js = array(
+                'csrfToken' => $_SESSION['TicketsCsrfToken'] ?? '',
                 'ctx' => $ctx,
                 'jsUrl' => $this->config['jsUrl'] . 'web/',
                 'cssUrl' => $this->config['cssUrl'] . 'web/',
@@ -166,6 +172,18 @@ class Tickets
         // Manager processors are never reachable from the web context,
         // regardless of tickets permissions a web member may hold.
         if (strpos($action, 'mgr/') === 0 && !$this->modx->user->hasSessionContext('mgr')) {
+            return new modProcessorResponse($this->modx, array(
+                'success' => false,
+                'message' => $this->modx->lexicon('access_denied'),
+            ));
+        }
+        // State-changing web processors require POST whenever this is
+        // an actual HTTP request (CSRF via GET, #241). Internal/CLI
+        // calls without REQUEST_METHOD are unaffected.
+        $readOnlyWebActions = array('web/comment/get', 'web/thread/get', 'web/section/getlist', 'web/ticket/getlist');
+        if (strpos($action, 'web/') === 0 && !in_array($action, $readOnlyWebActions, true)
+            && isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST'
+        ) {
             return new modProcessorResponse($this->modx, array(
                 'success' => false,
                 'message' => $this->modx->lexicon('access_denied'),
