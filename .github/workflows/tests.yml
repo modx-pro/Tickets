@@ -127,6 +127,9 @@ jobs:
           sed -i 's/^[[:space:]]*//' setup/config.xml
           php setup/index.php --installmode=new --config="${MODX_ROOT}/setup/config.xml"
           test -f core/config/config.inc.php
+      - name: Install pdoTools build deps (Fenom security patch)
+        working-directory: pdotools-src/core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
       - name: Build and install pdoTools (auto-install)
         run: |
           sed -i "s/define('PKG_AUTO_INSTALL', false)/define('PKG_AUTO_INSTALL', true)/" pdotools-src/_build/build.config.php

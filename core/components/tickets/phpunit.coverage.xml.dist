@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         failOnRisky="false"
+         failOnWarning="true">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory suffix=".php">processors</directory>
+            <directory suffix=".php">model/tickets</directory>
+            <directory suffix=".php">elements/snippets</directory>
+        </include>
+    </source>
+    <php>
+        <ini name="error_reporting" value="24575"/>
+        <ini name="display_errors" value="1"/>
+    </php>
+</phpunit>
