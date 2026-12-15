@@ -5,7 +5,7 @@
  * */
 
 $_lang['tickets_prop_limit'] = 'The number of results to limit.';
-$_lang['tickets_prop_maxComments'] = 'Upper bound for tree mode: show only the newest N comments. 0 = unlimited.';
+$_lang['tickets_prop_maxComments'] = 'Upper bound for tree mode: show the newest N comments (missing ancestors are loaded to preserve nesting). 0 = unlimited.';
 $_lang['tickets_prop_offset'] = 'An offset of resources returned by the criteria to skip';
 $_lang['tickets_prop_depth'] = 'Integer value indicating depth to search for resources from each parent.';
 $_lang['tickets_prop_sortby'] = 'The field to sort by. Leave empty for defaults: comment_time for latest comments, createdon for tickets or &user comments.';

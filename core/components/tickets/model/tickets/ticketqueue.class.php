@@ -6,9 +6,12 @@ class TicketQueue extends xPDOSimpleObject
     /**
      * @param modUser|null $user - preloaded user (cron batch preload, #277)
      * @param modUserProfile|null $profile - preloaded profile matching $user
+     * @param bool $preloaded - true when $user/$profile were already resolved
+     *                          by the caller (cron); a 1-argument call with a
+     *                          user still loads its profile from the DB
      * @return bool
      */
-    public function Send($user = null, $profile = null)
+    public function Send($user = null, $profile = null, $preloaded = false)
     {
         /** @var modPHPMailer $mail */
         $mail = $this->xpdo->getService('mail', 'mail.modPHPMailer');
@@ -27,9 +30,11 @@ class TicketQueue extends xPDOSimpleObject
         );
 
         $email = $this->get('email');
-        if (func_num_args() === 0) {
+        if (!$preloaded) {
             $user = $this->getOne('User');
             $profile = $user ? $user->getOne('Profile') : null;
+        } elseif ($user && $profile === null && func_num_args() < 2) {
+            $profile = $user->getOne('Profile');
         }
         if ($user) {
             if (!$user->get('active') || !$profile || $profile->get('blocked')) {

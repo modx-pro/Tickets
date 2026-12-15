@@ -19,7 +19,9 @@ if ($modx->loadClass('TicketQueue')) {
     $q->limit(50);
     $queue = $modx->getCollection('TicketQueue', $q);
 
-    // Preload recipients once for the whole batch (#277).
+    // Preload recipients once for the whole batch (#277). Note the
+    // snapshot can go stale for later letters in a long batch —
+    // accepted trade-off for the N+1 removal.
     $uids = array();
     /** @var TicketQueue $letter */
     foreach ($queue as $letter) {
@@ -40,6 +42,7 @@ if ($modx->loadClass('TicketQueue')) {
     }
 
     foreach ($queue as $letter) {
+        $letterId = (int)$letter->get('id');
         $uid = (int)$letter->get('uid');
         $attempts = (int)($letter->get('attempts') ?? 0) + 1;
         $requeue = array(
@@ -49,24 +52,41 @@ if ($modx->loadClass('TicketQueue')) {
             'email' => $letter->get('email'),
             'attempts' => $attempts,
         );
-        // Claim before send: concurrent cron runs cannot duplicate
-        // this letter; failures re-queue below (#277).
-        $letter->remove();
-        $sent = $letter->Send(
-            $usersById[$uid] ?? null,
-            $profilesByUid[$uid] ?? null
-        );
+        // Atomic claim: DELETE by id and require exactly one affected
+        // row (removeCollection() would return true even when another
+        // process already deleted the row). A concurrent cron that
+        // loses the claim skips the letter instead of sending a
+        // duplicate (#277 review).
+        $table = $modx->getTableName('TicketQueue');
+        $stmt = $modx->query('DELETE FROM ' . $table . ' WHERE id = ' . $letterId);
+        if (!$stmt || $stmt->rowCount() !== 1) {
+            continue;
+        }
+        try {
+            $sent = $letter->Send(
+                $usersById[$uid] ?? null,
+                $profilesByUid[$uid] ?? null,
+                true
+            );
+        } catch (Throwable $throwable) {
+            $modx->log(modX::LOG_LEVEL_ERROR,
+                '[Tickets] Sending mail queue letter #' . $letterId . ' failed with ' . get_class($throwable) . ': ' . $throwable->getMessage());
+            $sent = false;
+        }
         if ($sent === true) {
             continue;
         }
         if ($attempts >= 5) {
             $modx->log(modX::LOG_LEVEL_ERROR,
-                '[Tickets] Dropping mail queue letter for uid ' . $uid . ' after ' . $attempts . ' failed attempts.');
+                '[Tickets] Dropping mail queue letter #' . $letterId . ' (uid ' . $uid . ') after ' . $attempts . ' failed attempts.');
             continue;
         }
         // Re-queue at the tail: retries spread over time instead of
         // burning all attempts in consecutive runs (#257 review).
         $retry = $modx->newObject('TicketQueue', $requeue);
-        $retry->save();
+        if (!$retry->save()) {
+            $modx->log(modX::LOG_LEVEL_ERROR,
+                '[Tickets] Could not re-queue mail letter #' . $letterId . ' (uid ' . $uid . '); the letter is lost.');
+        }
     }
 }
