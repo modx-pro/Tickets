@@ -117,6 +117,9 @@ $_lang['ticket_comment_remove_confirm'] = 'Are you sure you want to permanently 
 
 $_lang['ticket_comment_name'] = 'Author';
 $_lang['ticket_comment_text'] = 'Comment';
+$_lang['tickets_editor_toolbar'] = 'Formatting toolbar';
+$_lang['tickets_editor_ok'] = 'OK';
+$_lang['tickets_editor_cancel'] = 'Cancel';
 $_lang['ticket_comment_createdon'] = 'Created on';
 $_lang['ticket_comment_editedon'] = 'Edited on';
 $_lang['ticket_comment_deletedon'] = 'Deleted on';

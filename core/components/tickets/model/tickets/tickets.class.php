@@ -120,6 +120,11 @@ class Tickets
                 'close_all_message' => $this->modx->lexicon('tickets_message_close_all'),
                 'tpanel' => (int)$this->authenticated,
                 'enable_editor' => (int)$this->modx->getOption('tickets.enable_editor'),
+                'editorLabels' => array(
+                    'toolbar' => $this->modx->lexicon('tickets_editor_toolbar'),
+                    'ok' => $this->modx->lexicon('tickets_editor_ok'),
+                    'cancel' => $this->modx->lexicon('tickets_editor_cancel'),
+                ),
             );
             $this->modx->regClientStartupScript('<script type="text/javascript">if (typeof TicketsConfig == "undefined")  {TicketsConfig=' . json_encode($config_js) . ';} else {MergeConfig=' . json_encode($config_js) . '; for (var attrname in MergeConfig) { TicketsConfig[attrname] = MergeConfig[attrname]; }}</script>',
                 true);

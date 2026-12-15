@@ -39,13 +39,31 @@
         return prompts;
     }
 
-    function substitutePrompts(value, answers) {
+    function resolvePart(value, editor) {
+        if (typeof value === 'function') {
+            try {
+                value = value({textarea: editor.textarea});
+            } catch (e) {
+                if (window.console && console.warn) {
+                    console.warn('[TicketsEditor] markup callback failed, using empty string.', e);
+                }
+                return '';
+            }
+        }
+        return value == null ? '' : String(value);
+    }
+
+    function substitutePrompts(value, answers, altKey) {
         if (!value) {
             return '';
         }
         return String(value)
             .replace(/\(\!\(([\s\S]*?)\)\!\)/g, function (x, a) {
-                return a.split('|!|')[0];
+                var branches = a.split('|!|');
+                if (altKey) {
+                    return branches.length > 1 ? branches[1] : branches[0];
+                }
+                return branches.length > 1 ? branches[0] : '';
             })
             .replace(PROMPT_RE, function (token) {
                 return Object.prototype.hasOwnProperty.call(answers, token) ? answers[token] : '';
@@ -70,7 +88,7 @@
         input.value = current.value;
         popover.hidden = false;
         var okButton = popover.querySelector('.tickets-editor-prompt-ok');
-        okButton.focus();
+        input.focus();
         input.select();
 
         var finish = function (confirmed) {
@@ -116,13 +134,14 @@
             button.openBlockWith, button.closeBlockWith];
         var prompts = collectPrompts(rawParts);
 
+        var altKey = !!editor.altKey;
         var run = function (answers) {
-            var openWith = substitutePrompts(button.openWith, answers);
-            var closeWith = substitutePrompts(button.closeWith, answers);
-            var replaceWith = substitutePrompts(button.replaceWith, answers);
-            var placeHolder = substitutePrompts(button.placeHolder, answers);
-            var openBlockWith = substitutePrompts(button.openBlockWith, answers);
-            var closeBlockWith = substitutePrompts(button.closeBlockWith, answers);
+            var openWith = substitutePrompts(resolvePart(button.openWith, editor), answers, altKey);
+            var closeWith = substitutePrompts(resolvePart(button.closeWith, editor), answers, altKey);
+            var replaceWith = substitutePrompts(resolvePart(button.replaceWith, editor), answers, altKey);
+            var placeHolder = substitutePrompts(resolvePart(button.placeHolder, editor), answers, altKey);
+            var openBlockWith = substitutePrompts(resolvePart(button.openBlockWith, editor), answers, altKey);
+            var closeBlockWith = substitutePrompts(resolvePart(button.closeBlockWith, editor), answers, altKey);
 
             var start = textarea.selectionStart || 0;
             var end = textarea.selectionEnd || 0;
@@ -156,9 +175,15 @@
 
             textarea.value = textarea.value.substring(0, start) + block + textarea.value.substring(end);
             textarea.focus();
-            var selectionStart = start + openBlockWith.length + innerStart;
-            textarea.selectionStart = selectionStart;
-            textarea.selectionEnd = selectionStart + Math.max(innerLength, 0);
+            if (selection === '' && replaceWith === '') {
+                var selectionStart = start + openBlockWith.length + innerStart;
+                textarea.selectionStart = selectionStart;
+                textarea.selectionEnd = selectionStart + Math.max(innerLength, 0);
+            } else {
+                var caret = start + block.length;
+                textarea.selectionStart = caret;
+                textarea.selectionEnd = caret;
+            }
         };
 
         if (prompts.length) {
@@ -179,7 +204,7 @@
         var header = document.createElement('div');
         header.className = 'markItUpHeader';
         header.setAttribute('role', 'toolbar');
-        header.setAttribute('aria-label', 'Форматирование текста');
+        header.setAttribute('aria-label', (window.TicketsConfig && TicketsConfig.editorLabels && TicketsConfig.editorLabels.toolbar) || 'Форматирование текста');
         var list = document.createElement('ul');
         header.appendChild(list);
         wrapper.appendChild(header);
@@ -192,13 +217,15 @@
         wrapper.appendChild(textarea);
         wrapper.appendChild(footer);
 
+        var labels = (window.TicketsConfig && TicketsConfig.editorLabels) || {};
         var popover = document.createElement('div');
         popover.className = 'tickets-editor-prompt';
         popover.hidden = true;
-        popover.innerHTML = '<label class="tickets-editor-prompt-label"></label> ' +
-            '<input type="text" class="tickets-editor-prompt-input"> ' +
-            '<button type="button" class="tickets-editor-prompt-ok">OK</button> ' +
-            '<button type="button" class="tickets-editor-prompt-cancel">Отмена</button>';
+        var promptInputId = 'tickets-editor-prompt-input-' + Math.floor(Math.random() * 1e9);
+        popover.innerHTML = '<label class="tickets-editor-prompt-label" for="' + promptInputId + '"></label> ' +
+            '<input type="text" id="' + promptInputId + '" class="tickets-editor-prompt-input"> ' +
+            '<button type="button" class="tickets-editor-prompt-ok">' + (labels.ok || 'OK') + '</button> ' +
+            '<button type="button" class="tickets-editor-prompt-cancel">' + (labels.cancel || 'Отмена') + '</button>';
         wrapper.appendChild(popover);
 
         var editor = {
@@ -233,13 +260,18 @@
             }
             btn.addEventListener('click', function (event) {
                 event.preventDefault();
+                editor.altKey = !!event.altKey;
                 applyButton(editor, button);
             });
+            if (button.dropMenu && window.console && console.warn) {
+                console.warn('[TicketsEditor] dropMenu buttons are not supported and render as plain buttons: ' + (button.name || ''));
+            }
             item.appendChild(btn);
             list.appendChild(item);
         });
 
         textarea.addEventListener('keydown', function (event) {
+            editor.altKey = !!event.altKey;
             if (event.key === 'Tab' && settings.onTab && settings.onTab.keepDefault === false) {
                 event.preventDefault();
                 insertAtCaret(textarea, settings.onTab.replaceWith || '\t');
@@ -254,6 +286,13 @@
                     }
                 }
             }
+        });
+
+        textarea.addEventListener('keyup', function (event) {
+            editor.altKey = !!event.altKey;
+        });
+        textarea.addEventListener('blur', function () {
+            editor.altKey = false;
         });
 
         textarea._ticketsEditor = editor;

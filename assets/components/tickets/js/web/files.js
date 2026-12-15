@@ -69,8 +69,8 @@ Tickets.StartPlupload = function (comment_id = 0) {
             PostInit: function (up) {
                 var element = document.getElementById(this.settings.filelist);
                 var actionUrl = this.settings.url;
-                if (typeof window.Sortable === 'function') {
-                    window.Sortable.create(element, {
+                if (typeof window.Sortable === 'function' && !element._ticketsSortable) {
+                    element._ticketsSortable = window.Sortable.create(element, {
                         draggable: '.ticket-file',
                         ghostClass: 'ticket-ghost-state-highlight',
                         animation: 150,
@@ -91,9 +91,12 @@ Tickets.StartPlupload = function (comment_id = 0) {
             },
 
             FilesAdded: function (up) {
-                var submit = this.settings.form.querySelector('[type="submit"]');
-                if (submit) {
-                    submit.disabled = true;
+                var uploadForm = this.settings.form;
+                if (uploadForm) {
+                    var submit = uploadForm.querySelector('[type="submit"]');
+                    if (submit) {
+                        submit.disabled = true;
+                    }
                 }
                 up.start();
             },
@@ -112,8 +115,11 @@ Tickets.StartPlupload = function (comment_id = 0) {
                 if (progressCount) {
                     progressCount.textContent = (up.total.uploaded + 1) + ' / ' + up.files.length;
                 }
+                var progressPercent = document.getElementById(up.settings.progress_percent);
+                if (progressPercent) {
+                    progressPercent.textContent = up.total.percent + '%';
+                }
                 if (progressBar) {
-                    progressBar.textContent = up.total.percent + '%';
                     progressBar.style.width = up.total.percent + '%';
                 }
             },
@@ -150,9 +156,12 @@ Tickets.StartPlupload = function (comment_id = 0) {
                 }
                 up.total.reset();
                 up.splice();
-                var submit = this.settings.form.querySelector('[type="submit"]');
-                if (submit) {
-                    submit.disabled = false;
+                var completeForm = this.settings.form;
+                if (completeForm) {
+                    var submit = completeForm.querySelector('[type="submit"]');
+                    if (submit) {
+                        submit.disabled = false;
+                    }
                 }
             },
 

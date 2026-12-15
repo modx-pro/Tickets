@@ -200,17 +200,17 @@ var Tickets = {
             Tickets.author.subscribe(this.dataset.id);
         });
         on('submit', '#ticketForm', function (e) {
-            Tickets.ticket.save(this, this.querySelector('[type="submit"]'));
             e.preventDefault();
             e.stopPropagation();
+            Tickets.ticket.save(this, this.querySelector('[type="submit"]'));
         });
         on('submit', '#comment-form', function (e) {
-            Tickets.comment.save(this, this.querySelector('[type="submit"]'), Tickets.threadId(this));
             e.preventDefault();
             e.stopPropagation();
+            Tickets.comment.save(this, this.querySelector('[type="submit"]'), Tickets.threadId(this));
         });
         // Preview and submit
-        on('click touchend', '#ticketForm .preview, #ticketForm .save, #ticketForm .draft, #ticketForm .publish', function (e) {
+        on('click', '#ticketForm .preview, #ticketForm .save, #ticketForm .draft, #ticketForm .publish', function (e) {
             if (this.classList.contains('preview')) {
                 Tickets.ticket.preview(this.form, this);
             } else {
@@ -220,7 +220,7 @@ var Tickets = {
             e.stopPropagation();
         });
         // Delete
-        on('click touchend', '#ticketForm .delete, #ticketForm .undelete', function (e) {
+        on('click', '#ticketForm .delete, #ticketForm .undelete', function (e) {
             var confirm_text = this.getAttribute('data-confirm');
             var param = this.classList.contains('delete') ? 'delete' : 'undelete';
             if (confirm(confirm_text)) {
@@ -229,7 +229,7 @@ var Tickets = {
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click touchend', '#comment-form .preview, #comment-form .submit', function (e) {
+        on('click', '#comment-form .preview, #comment-form .submit', function (e) {
             var thread_id = Tickets.threadId(this);
             if (this.classList.contains('preview')) {
                 Tickets.comment.preview(this.form, this, thread_id);
@@ -257,12 +257,12 @@ var Tickets = {
             }
         });
         // Show and hide forms
-        on('click touchend', '#comment-new-link a', function (e) {
+        on('click', '#comment-new-link a, #comment-new-link button', function (e) {
             Tickets.forms.comment(Tickets.threadId(this));
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click touchend', '.comment-reply a', function (e) {
+        on('click', '.comment-reply a, .comment-reply button', function (e) {
             var commentEl = this.closest('.ticket-comment');
             var id = commentEl ? commentEl.dataset.id : null;
             if (this.classList.contains('reply')) {
@@ -274,7 +274,7 @@ var Tickets = {
             e.stopPropagation();
         });
         // Votes and rating
-        on('click touchend', '.ticket-comment-rating.active > .vote', function (e) {
+        on('click', '.ticket-comment-rating.active > .vote', function (e) {
             var holder = this.closest('.ticket-comment');
             var id = holder ? holder.dataset.id : null;
             if (this.classList.contains('plus')) {
@@ -285,7 +285,7 @@ var Tickets = {
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click touchend', '.ticket-rating.active > .vote', function (e) {
+        on('click', '.ticket-rating.active > .vote', function (e) {
             var holder = this.closest('.ticket-meta');
             var id = holder ? holder.dataset.id : null;
             if (this.classList.contains('plus')) {
@@ -299,14 +299,14 @@ var Tickets = {
             e.stopPropagation();
         });
         // Stars
-        on('click touchend', '.ticket-comment-star.active > .star', function (e) {
+        on('click', '.ticket-comment-star.active > .star', function (e) {
             var holder = this.closest('.ticket-comment');
             var id = holder ? holder.dataset.id : null;
             Tickets.Star.comment.star(this, id, 0);
             e.preventDefault();
             e.stopPropagation();
         });
-        on('click touchend', '.ticket-star.active > .star', function (e) {
+        on('click', '.ticket-star.active > .star', function (e) {
             var holder = this.closest('.ticket-meta');
             var id = holder ? holder.dataset.id : null;
             Tickets.Star.ticket.star(this, id, 0);
@@ -320,7 +320,7 @@ var Tickets = {
             }
         };
 
-        document.addEventListener('DOMContentLoaded', function () {
+        var initDomReady = function () {
             if (TicketsConfig.enable_editor == true) {
                 initEditor(document.getElementById('ticket-editor'), TicketsConfig.editor && TicketsConfig.editor.ticket);
                 Tickets._qsa('.comments-thread').forEach(function (thread) {
@@ -371,10 +371,17 @@ var Tickets = {
                     link.style.display = '';
                 }
             });
-        });
+        };
+        // Scripts loaded after DOMContentLoaded (defer/async/host
+        // optimizers) must still initialize.
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initDomReady);
+        } else {
+            initDomReady();
+        }
 
         // Link to parent comment (scoped to current thread)
-        on('click touchend', '.comments-thread .ticket-comment-up a', function (e) {
+        on('click', '.comments-thread .ticket-comment-up a', function (e) {
             var thread_id = Tickets.threadId(this);
             var id = this.dataset.id;
             var parent = this.dataset.parent;
@@ -394,7 +401,7 @@ var Tickets = {
         });
 
         // Link to child comment (scoped to current thread)
-        on('click touchend', '.comments-thread .ticket-comment-down a', function (e) {
+        on('click', '.comments-thread .ticket-comment-down a, .comments-thread .ticket-comment-down button', function (e) {
             var child = this.dataset.child;
             if (child) {
                 Tickets.utils.goto('comment-' + child);
@@ -412,7 +419,7 @@ var Tickets = {
         preview: function (form, button) {
             Tickets._trigger('tickets_before_ticket_preview', [form, button]);
             Tickets.submitForm(form, {action: 'ticket/preview'}, function () {
-                button.disabled = true;
+                if (button) button.disabled = true;
                 return true;
             }, function (response) {
                 Tickets._trigger('tickets_ticket_preview', [response]);
@@ -428,13 +435,13 @@ var Tickets = {
                         Tickets.Message.error(response.message);
                     }
                 }
-                button.disabled = false;
+                if (button) button.disabled = false;
             });
         },
 
         delete: function (form, button, action) {
             Tickets.submitForm(form, {action: 'ticket/' + action}, function () {
-                button.disabled = true;
+                if (button) button.disabled = true;
                 return true;
             }, function (response) {
                 Tickets._trigger('tickets_ticket_' + action, [response]);
@@ -448,14 +455,14 @@ var Tickets = {
                 } else {
                     Tickets.Message.error(response.message);
                 }
-                button.disabled = false;
+                if (button) button.disabled = false;
             });
         },
 
         save: function (form, button) {
             Tickets._trigger('tickets_before_ticket_save', [form, button]);
             var action = 'ticket/';
-            switch (button.name) {
+            switch (button ? button.name : '') {
                 case 'draft':
                     action += 'draft';
                     break;
@@ -545,11 +552,11 @@ var Tickets = {
             thread_id = thread_id || Tickets.threadId(form) || '';
             Tickets._trigger('tickets_before_comment_preview', [form, button]);
             Tickets.submitForm(form, {action: 'comment/preview'}, function () {
-                button.disabled = true;
+                if (button) button.disabled = true;
                 return true;
             }, function (response) {
                 Tickets._trigger('tickets_comment_preview', [response]);
-                button.disabled = false;
+                if (button) button.disabled = false;
                 var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
                 if (response.success) {
                     if (placeholder) {
@@ -572,10 +579,10 @@ var Tickets = {
                 Tickets._qsa('.error', form).forEach(function (el) {
                     el.textContent = '';
                 });
-                button.disabled = true;
+                if (button) button.disabled = true;
                 return true;
             }, function (response) {
-                button.disabled = false;
+                if (button) button.disabled = false;
                 Tickets._trigger('tickets_comment_save', [response]);
                 if (response.success) {
                     Tickets.forms.comment(thread_id, false);
@@ -588,7 +595,7 @@ var Tickets = {
                     if (editor) {
                         editor.value = '';
                     }
-                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                         link.style.display = '';
                     });
 
@@ -715,6 +722,9 @@ var Tickets = {
             }
 
             var commentsRoot = scope.querySelector('#comments');
+            if (!commentsRoot) {
+                return;
+            }
             if (!TicketsConfig.thread_tree) {
                 if (TicketsConfig.formBefore) {
                     commentsRoot.insertBefore(comment, commentsRoot.firstChild);
@@ -803,11 +813,14 @@ var Tickets = {
 
             clearInterval(window.timer);
             var form = document.querySelector(thread_id + ' #comment-form');
+            if (!form) {
+                return false;
+            }
             var time = form.querySelector('.time');
             if (time) {
                 time.textContent = '';
             }
-            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                 link.style.display = '';
             });
 
@@ -815,8 +828,10 @@ var Tickets = {
             if (placeholder) {
                 placeholder.style.display = 'none';
             }
-            form.querySelector('input[name="parent"]').value = comment_id;
-            form.querySelector('input[name="id"]').value = 0;
+            var replyParentInput = form.querySelector('input[name="parent"]');
+            var replyIdInput = form.querySelector('input[name="id"]');
+            if (replyParentInput) replyParentInput.value = comment_id;
+            if (replyIdInput) replyIdInput.value = 0;
             if (!TicketsConfig.thread_tree && !TicketsConfig.enable_editor) {
                 var bodyEl = document.querySelector(thread_id + ' #comment-' + comment_id + ' .ticket-comment-body');
                 var parentText = bodyEl ? bodyEl.textContent.trim() : '';
@@ -839,16 +854,19 @@ var Tickets = {
             }
 
             var reply = document.querySelector(thread_id + ' #comment-' + comment_id + ' .comment-reply');
-            form.parentNode.insertBefore(form, reply.nextSibling);
+            if (reply && form.parentNode) {
+                form.parentNode.insertBefore(form, reply.nextSibling);
+            }
             form.style.display = '';
-            Tickets._qsa('a', reply).forEach(function (link) {
-                link.style.display = 'none';
-            });
-            var ancestor = reply.parentElement;
+            if (reply) {
+                Tickets._qsa('a, button', reply).forEach(function (link) {
+                    link.style.display = 'none';
+                });
+            }
+            var ancestor = reply ? reply.parentElement : null;
             while (ancestor) {
                 if (ancestor.classList && ancestor.classList.contains('ticket-comment')) {
                     ancestor.classList.remove('ticket-comment-new');
-                    break;
                 }
                 ancestor = ancestor.parentElement;
             }
@@ -878,11 +896,14 @@ var Tickets = {
             }
 
             var form = document.querySelector(thread_id + ' #comment-form');
+            if (!form) {
+                return false;
+            }
             var time = form.querySelector('.time');
             if (time) {
                 time.textContent = '';
             }
-            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+            Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                 link.style.display = '';
             });
 
@@ -890,8 +911,10 @@ var Tickets = {
             if (placeholder) {
                 placeholder.style.display = 'none';
             }
-            form.querySelector('input[name="parent"]').value = 0;
-            form.querySelector('input[name="id"]').value = 0;
+            var parentInput = form.querySelector('input[name="parent"]');
+            var idInput = form.querySelector('input[name="id"]');
+            if (parentInput) parentInput.value = 0;
+            if (idInput) idInput.value = 0;
             if (typeof Tickets.StartPlupload != 'undefined') {
                 Tickets._qsa(thread_id + ' #ticket-files-list .ticket-file').forEach(function (el) {
                     el.remove();
@@ -902,7 +925,9 @@ var Tickets = {
                 Tickets.StartPlupload();
             }
             var formPlaceholder = document.querySelector(thread_id + ' #comment-form-placeholder');
-            formPlaceholder.parentNode.insertBefore(form, formPlaceholder.nextSibling);
+            if (formPlaceholder && formPlaceholder.parentNode) {
+                formPlaceholder.parentNode.insertBefore(form, formPlaceholder.nextSibling);
+            }
             form.style.display = '';
 
             var commentEditor = form.querySelector('#comment-editor');
@@ -931,16 +956,21 @@ var Tickets = {
                     Tickets.Message.error(response.message);
                 } else {
                     clearInterval(window.timer);
-                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a').forEach(function (link) {
+                    Tickets._qsa(thread_id + ' .ticket-comment .comment-reply a, ' + thread_id + ' .ticket-comment .comment-reply button').forEach(function (link) {
                         link.style.display = '';
                     });
                     var form = document.querySelector(thread_id + ' #comment-form');
+                    if (!form) {
+                        return;
+                    }
                     var placeholder = document.querySelector(thread_id + ' #comment-preview-placeholder');
                     if (placeholder) {
                         placeholder.style.display = 'none';
                     }
-                    form.querySelector('input[name="parent"]').value = 0;
-                    form.querySelector('input[name="id"]').value = comment_id;
+                    var editParentInput = form.querySelector('input[name="parent"]');
+                    var editIdInput = form.querySelector('input[name="id"]');
+                    if (editParentInput) editParentInput.value = 0;
+                    if (editIdInput) editIdInput.value = comment_id;
                     if (typeof Tickets.StartPlupload != 'undefined') {
                         var filesBox = document.querySelector(thread_id + ' .comment-form-files');
                         if (filesBox && response.data.files) {
@@ -958,15 +988,21 @@ var Tickets = {
                     if (timeLeft) {
                         timeLeft.textContent = '';
                     }
-                    reply.parentNode.insertBefore(form, reply.nextSibling);
+                    if (reply && reply.parentNode) {
+                        reply.parentNode.insertBefore(form, reply.nextSibling);
+                    }
                     form.style.display = '';
-                    Tickets._qsa('a', reply).forEach(function (link) {
-                        link.style.display = 'none';
-                    });
+                    if (reply) {
+                        Tickets._qsa('a, button', reply).forEach(function (link) {
+                            link.style.display = 'none';
+                        });
+                    }
 
                     var commentEditor = form.querySelector('#comment-editor');
-                    commentEditor.value = response.data.raw || '';
-                    commentEditor.focus();
+                    if (commentEditor) {
+                        commentEditor.value = response.data.raw || '';
+                        commentEditor.focus();
+                    }
                     var nameInput = form.querySelector('[name="name"]');
                     if (response.data.name && nameInput) {
                         nameInput.value = response.data.name;
