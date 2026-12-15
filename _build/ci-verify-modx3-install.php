@@ -99,6 +99,44 @@ if ($loadedLetter) {
     $loadedLetter->remove();
 }
 
+// Service smoke (increment 3): instantiate the ported Tickets
+// service, initialize the web context and render a comment node
+// through templateNode + pdoTools3 getChunk.
+try {
+    $tickets = new \Tickets\Tickets($modx, array('allowGuest' => true, 'json_response' => false));
+    $tickets->initialize('web');
+    $row = array(
+        'id' => 999001,
+        'thread' => 0,
+        'parent' => 0,
+        'text' => 'SpikeTemplateNodeMarker',
+        'name' => 'Spike Tester',
+        'email' => 'spike@example.com',
+        'ip' => '127.0.0.1',
+        'rating' => 0,
+        'rating_plus' => 0,
+        'rating_minus' => 0,
+        'createdon' => date('Y-m-d H:i:s'),
+        'createdby' => 0,
+        'editedon' => null,
+        'editedby' => 0,
+        'published' => 1,
+        'deleted' => 0,
+        'resource' => 0,
+        'user_email' => '',
+        'fullname' => 'Spike Tester',
+        'username' => '',
+        'ratings' => array(),
+    );
+    $html = $tickets->templateNode($row, 'tpl.Tickets.comment.one.guest');
+    $check(strpos($html, 'SpikeTemplateNodeMarker') !== false, 'Tickets::templateNode renders marker text');
+    if (strpos($html, 'SpikeTemplateNodeMarker') === false) {
+        echo 'templateNode output: ' . substr(preg_replace('/\s+/', ' ', strip_tags($html)), 0, 300) . "\n";
+    }
+} catch (Throwable $throwable) {
+    $check(false, 'Tickets service smoke threw ' . get_class($throwable) . ': ' . $throwable->getMessage());
+}
+
 if (!empty($failures)) {
     fwrite(STDERR, 'MODX3_VERIFY_FAIL: ' . implode('; ', $failures) . "\n");
     exit(1);

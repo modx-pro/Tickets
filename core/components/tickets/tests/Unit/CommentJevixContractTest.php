@@ -16,7 +16,7 @@ require_once dirname(__DIR__, 2) . '/processors/web/comment/update.class.php';
  * calls and captures what saveComment() hands to the processor.
  * Must be declared after tickets.class.php is required.
  */
-class CommentTestTickets extends \Tickets
+class CommentTestTickets extends \Tickets\Tickets
 {
     /** @var string */
     public $capturedAction;
@@ -274,14 +274,14 @@ class CommentJevixContractTest extends TestCase
     public function testTicketsJevixReturnsFalseWithoutSnippet(): void
     {
         $this->modx->jevixInstalled = false;
-        $service = new \Tickets($this->modx);
+        $service = new \Tickets\Tickets($this->modx);
 
         $this->assertFalse($service->Jevix('some text'));
     }
 
     public function testBumpLatestCacheVersionIncrementsAndClearsLegacyKeys(): void
     {
-        $service = new \Tickets($this->modx);
+        $service = new \Tickets\Tickets($this->modx);
 
         $this->assertSame(1, $service->bumpLatestCacheVersion());
         $this->assertSame(2, $service->bumpLatestCacheVersion());
@@ -292,12 +292,12 @@ class CommentJevixContractTest extends TestCase
 
     public function testRunProcessorRejectsGetMutation(): void
     {
-        $service = new \Tickets($this->modx);
+        $service = new \Tickets\Tickets($this->modx);
         $previousMethod = $_SERVER['REQUEST_METHOD'] ?? null;
         try {
             $_SERVER['REQUEST_METHOD'] = 'GET';
             $response = $service->runProcessor('web/comment/vote', array('id' => 1));
-            $this->assertInstanceOf('modProcessorResponse', $response);
+            $this->assertInstanceOf('MODX\\Revolution\\Processors\\ProcessorResponse', $response);
             $this->assertTrue($response->isError());
 
             $readOnly = $service->runProcessor('web/comment/get', array('id' => 1));
@@ -313,7 +313,7 @@ class CommentJevixContractTest extends TestCase
 
     public function testRunProcessorAllowsPostMutation(): void
     {
-        $service = new \Tickets($this->modx);
+        $service = new \Tickets\Tickets($this->modx);
         $previousMethod = $_SERVER['REQUEST_METHOD'] ?? null;
         try {
             $_SERVER['REQUEST_METHOD'] = 'POST';

@@ -1,5 +1,22 @@
 <?php
 
+namespace Tickets;
+
+use MODX\Revolution\modX;
+use PDO;
+use tickets\Model\Ticket;
+use tickets\Model\TicketsSection;
+use tickets\Model\TicketComment;
+use tickets\Model\TicketThread;
+use tickets\Model\TicketFile;
+use tickets\Model\TicketQueue;
+use tickets\Model\TicketAuthor;
+use tickets\Model\TicketAuthorAction;
+use tickets\Model\TicketStar;
+use tickets\Model\TicketVote;
+use tickets\Model\TicketView;
+use tickets\Model\TicketTotal;
+
 class Tickets
 {
     /** @var modX $modx */
@@ -75,11 +92,11 @@ class Tickets
             'requiredFields' => '',
         ), $config);
 
-        $this->modx->addPackage('tickets', $this->config['modelPath']);
+        $this->modx->addPackage('tickets\\Model', $this->config['modelPath'], null);
         $this->modx->lexicon->load('tickets:default');
 
         if ($name = $this->config['snippetPrepareComment']) {
-            if ($snippet = $this->modx->getObject('modSnippet', array('name' => $name))) {
+            if ($snippet = $this->modx->getObject('MODX\Revolution\modSnippet', array('name' => $name))) {
                 $this->prepareCommentCustom = $snippet->get('content');
             }
         }
@@ -198,7 +215,7 @@ class Tickets
         // Manager processors are never reachable from the web context,
         // regardless of tickets permissions a web member may hold.
         if (strpos($action, 'mgr/') === 0 && !$this->modx->user->hasSessionContext('mgr')) {
-            return new modProcessorResponse($this->modx, array(
+            return new \MODX\Revolution\Processors\ProcessorResponse($this->modx, array(
                 'success' => false,
                 'message' => $this->modx->lexicon('access_denied'),
             ));
@@ -210,7 +227,7 @@ class Tickets
         if (strpos($action, 'web/') === 0 && !in_array($action, $readOnlyWebActions, true)
             && isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST'
         ) {
-            return new modProcessorResponse($this->modx, array(
+            return new \MODX\Revolution\Processors\ProcessorResponse($this->modx, array(
                 'success' => false,
                 'message' => $this->modx->lexicon('access_denied'),
             ));
@@ -238,7 +255,7 @@ class Tickets
         $message = '';
         foreach ($data as $k => $v) {
             if ($k == 'content') {
-                if (!$data[$k] = $this->Jevix($v, 'Ticket')) {
+                if (!$data[$k] = $this->Jevix($v, 'tickets\Model\Ticket')) {
                     return $this->error($this->modx->lexicon('err_no_jevix'));
                 }
             } else {
@@ -269,7 +286,7 @@ class Tickets
             return $this->error($this->modx->lexicon('ticket_err_id', array('id' => $id)));
         }
         $fields = array();
-        $fields['class_key'] = 'Ticket';
+        $fields['class_key'] = 'tickets\Model\Ticket';
         $fields['id'] = $id;
         $processorname = $restore ? 'web/ticket/undelete' : 'web/ticket/delete';
         $response = $this->runProcessor($processorname, $fields);
@@ -353,11 +370,11 @@ class Tickets
         if (!$disableJevix) {
             $sectionId = !empty($data['parent']) ? (int)$data['parent'] : 0;
             if (!$sectionId && !empty($data['tid'])
-                && $existingTicket = $this->modx->getObject('Ticket', (int)$data['tid'])
+                && $existingTicket = $this->modx->getObject('tickets\Model\Ticket', (int)$data['tid'])
             ) {
                 $sectionId = (int)$existingTicket->get('parent');
             }
-            if ($sectionId && $section = $this->modx->getObject('TicketsSection', $sectionId)) {
+            if ($sectionId && $section = $this->modx->getObject('tickets\Model\TicketsSection', $sectionId)) {
                 $sectionProperties = $section->getProperties();
                 $disableJevix = !empty($sectionProperties['disable_jevix']);
             }
@@ -373,7 +390,7 @@ class Tickets
                     // Never store unsanitized ticket content (stored-XSS
                     // hardening; output filtering in Ticket::getContent()
                     // remains as a second layer). Fail closed without Jevix.
-                    $value = $this->Jevix($value, 'Ticket');
+                    $value = $this->Jevix($value, 'tickets\Model\Ticket');
                     if ($value === false) {
                         return $this->error($this->modx->lexicon('err_no_jevix'));
                     }
@@ -396,13 +413,13 @@ class Tickets
         }
 
         $fields['requiredFields'] = $requiredFields;
-        $fields['class_key'] = 'Ticket';
+        $fields['class_key'] = 'tickets\Model\Ticket';
         if (!empty($this->config['sections']) && is_array($this->config['sections'])) {
             $fields['sections'] = $this->config['sections'];
         }
         if (!empty($data['tid'])) {
             $fields['id'] = (int)$data['tid'];
-            if ($ticket = $this->modx->getObject('Ticket', array('class_key' => 'Ticket', 'id' => $fields['id']))) {
+            if ($ticket = $this->modx->getObject('tickets\Model\Ticket', array('class_key' => 'tickets\Model\Ticket', 'id' => $fields['id']))) {
                 $fields['context_key'] = $ticket->get('context_key');
                 $fields['alias'] = $ticket->get('alias');
                 $response = $this->modx->runProcessor('resource/update', $fields);
@@ -420,7 +437,7 @@ class Tickets
                     1));
 
             return $this->error($response->getMessage(), $response->getFieldErrors());
-        } elseif ($ticket = $this->modx->getObject('Ticket', $response->response['object']['id'])) {
+        } elseif ($ticket = $this->modx->getObject('tickets\Model\Ticket', $response->response['object']['id'])) {
             $ticket = $ticket->toArray();
             $this->sendTicketMails($ticket);
         }
@@ -563,7 +580,7 @@ class Tickets
 
         // Additional properties
         $properties = array();
-        $meta = $this->modx->getFieldMeta('TicketComment');
+        $meta = $this->modx->getFieldMeta('tickets\Model\TicketComment');
         foreach ($data as $k => $v) {
             if (!isset($meta[$k])) {
                 $properties[$k] = $this->modx->stripTags($v);
@@ -574,7 +591,7 @@ class Tickets
             return $this->error($this->modx->lexicon('err_no_jevix'));
         }
         // Create comment
-        $comment = $this->modx->newObject('TicketComment', array(
+        $comment = $this->modx->newObject('tickets\Model\TicketComment', array(
             'text' => $cleanText,
             'createdon' => date('Y-m-d H:i:s'),
             'createdby' => $this->modx->user->id,
@@ -585,7 +602,7 @@ class Tickets
         $comment = $comment->toArray();
 
         /** @var modUser $user */
-        if ($this->authenticated && $user = $this->modx->getObject('modUser', $this->modx->user->id)) {
+        if ($this->authenticated && $user = $this->modx->getObject('MODX\Revolution\modUser', $this->modx->user->id)) {
             $comment['name'] = ($this->modx->user->Profile->fullname == '') ? $this->modx->user->username : $this->modx->user->Profile->fullname;
             $comment['email'] = $this->modx->user->Profile->email;
             /** @var modUserProfile $profile */
@@ -693,7 +710,7 @@ class Tickets
             $comment['vote'] = $comment['star'] = '';
 
             /** @var modUser $user */
-            if ($user = $this->modx->getObject('modUser', $comment['createdby'])) {
+            if ($user = $this->modx->getObject('MODX\Revolution\modUser', $comment['createdby'])) {
                 /** @var modUserProfile $profile */
                 $profile = $user->getOne('Profile');
                 $comment = array_merge($profile->toArray(), $user->toArray(), $comment);
@@ -821,7 +838,7 @@ class Tickets
         }
         // Same rules the update processor enforces for every actor;
         // guests must not see an edit form the save will reject.
-        if ($this->modx->getCount('TicketComment', array('parent' => $comment['id']))) {
+        if ($this->modx->getCount('tickets\Model\TicketComment', array('parent' => $comment['id']))) {
             return $this->error($this->modx->lexicon('ticket_comment_err_has_replies'));
         } elseif ($time >= $time_limit) {
             return $this->error($this->modx->lexicon('ticket_comment_err_no_time'));
@@ -857,8 +874,8 @@ class Tickets
         if (empty($this->config['allowFiles'])) {
             return '';
         }
-        $q = $this->modx->newQuery('TicketFile');
-        $q->where(array('class' => 'TicketComment'));
+        $q = $this->modx->newQuery('tickets\Model\TicketFile');
+        $q->where(array('class' => 'tickets\Model\TicketComment'));
         if (!empty($tid)) {
             $q->andCondition(array('parent' => $tid, 'createdby' => $this->modx->user->id), null, 1);
         } else {
@@ -866,7 +883,7 @@ class Tickets
         }
         $q->sortby('rank', 'ASC');
         $q->sortby('createdon', 'ASC');
-        $collection = $this->modx->getIterator('TicketFile', $q);
+        $collection = $this->modx->getIterator('tickets\Model\TicketFile', $q);
         $files = '';
         /** @var TicketFile $item */
         foreach ($collection as $item) {
@@ -902,14 +919,14 @@ class Tickets
     {
         if (!$this->authenticated) {
             return $this->error($this->modx->lexicon('access_denied'));
-        } elseif ($thread = $this->modx->getObject('TicketThread', array('name' => $name))) {
-            if ($this->authenticated && $view = $this->modx->getObject('TicketView',
+        } elseif ($thread = $this->modx->getObject('tickets\Model\TicketThread', array('name' => $name))) {
+            if ($this->authenticated && $view = $this->modx->getObject('tickets\Model\TicketView',
                     array('uid' => $this->modx->user->id, 'parent' => $thread->get('resource')))
             ) {
                 $date = $view->get('timestamp');
-                $q = $this->modx->newQuery('TicketComment');
-                $q->leftJoin('modUser', 'User', '`User`.`id` = `TicketComment`.`createdby`');
-                $q->leftJoin('modUserProfile', 'Profile', '`Profile`.`internalKey` = `TicketComment`.`createdby`');
+                $q = $this->modx->newQuery('tickets\Model\TicketComment');
+                $q->leftJoin('MODX\Revolution\modUser', 'User', '`User`.`id` = `TicketComment`.`createdby`');
+                $q->leftJoin('MODX\Revolution\modUserProfile', 'Profile', '`Profile`.`internalKey` = `TicketComment`.`createdby`');
                 $q->where(array(
                     '`TicketComment`.`published`' => 1,
                     '`TicketComment`.`deleted`' => 0,
@@ -924,9 +941,9 @@ class Tickets
                 $q->sortby('`TicketComment`.`id`', 'ASC');
                 // Bounded fetch: probe one extra row for has_more (#255).
                 $q->limit(101);
-                $q->select($this->modx->getSelectColumns('TicketComment', 'TicketComment', '', array('raw'), true));
-                $q->select($this->modx->getSelectColumns('modUser', 'User', '', array('username')));
-                $q->select($this->modx->getSelectColumns('modUserProfile', 'Profile', '', array('id'), true));
+                $q->select($this->modx->getSelectColumns('tickets\Model\TicketComment', 'tickets\Model\TicketComment', '', array('raw'), true));
+                $q->select($this->modx->getSelectColumns('MODX\Revolution\modUser', 'User', '', array('username')));
+                $q->select($this->modx->getSelectColumns('MODX\Revolution\modUserProfile', 'Profile', '', array('id'), true));
 
                 $comments = array();
                 if ($q->prepare() && $q->stmt->execute()) {
@@ -966,7 +983,7 @@ class Tickets
                         // logView()'s cleanup.
                         $sessionKey = 'Tickets_User';
                         if (!empty($_SESSION[$sessionKey])) {
-                            $this->modx->removeCollection('TicketView', array(
+                            $this->modx->removeCollection('tickets\Model\TicketView', array(
                                 'uid' => 0,
                                 'guest_key' => $_SESSION[$sessionKey],
                                 'parent' => $thread->get('resource'),
@@ -997,12 +1014,12 @@ class Tickets
      *
      * @return string
      */
-    public function Jevix($text = null, $setName = 'Ticket', $replaceTags = true)
+    public function Jevix($text = null, $setName = 'tickets\Model\Ticket', $replaceTags = true)
     {
         if (empty($text)) {
             return ' ';
         }
-        if (!$snippet = $this->modx->getObject('modSnippet', array('name' => 'Jevix'))) {
+        if (!$snippet = $this->modx->getObject('MODX\Revolution\modSnippet', array('name' => 'Jevix'))) {
             // Fail closed: callers must not mistake an error string
             // for sanitized output and save/display it as content.
             return false;
@@ -1138,7 +1155,7 @@ class Tickets
 
         // Check comment novelty
         if (isset($node['resource']) && $this->last_view === 0) {
-            if ($this->authenticated && $view = $this->modx->getObject('TicketView',
+            if ($this->authenticated && $view = $this->modx->getObject('tickets\Model\TicketView',
                     array('parent' => $node['resource'], 'uid' => $this->modx->user->id))
             ) {
                 $this->last_view = strtotime($view->get('timestamp'));
@@ -1260,7 +1277,7 @@ class Tickets
         }
 
         /** @var TicketsSection $section */
-        if ($section = $this->modx->getObject('TicketsSection', $ticket['parent'], false)) {
+        if ($section = $this->modx->getObject('tickets\Model\TicketsSection', $ticket['parent'], false)) {
             $properties = $section->get('properties');
             $subscribers = !empty($properties['subscribers'])
                 ? $properties['subscribers']
@@ -1268,7 +1285,7 @@ class Tickets
             $ticket = array_merge($ticket, $section->toArray('section.'));
         }
         /** @var modUser $user */
-        if ($user = $this->modx->getObject('modUser', $ticket['createdby'])) {
+        if ($user = $this->modx->getObject('MODX\Revolution\modUser', $ticket['createdby'])) {
             if ($profile = $user->getOne('Profile')) {
                 $ticket = array_merge($ticket, array_merge($profile->toArray('user.'), $user->toArray('user.')));
             }
@@ -1300,7 +1317,7 @@ class Tickets
         }
 
         // Send email to subscribers current author
-        if ($author = $this->modx->getObject('TicketAuthor', array('id' => $ticket['createdby']))) {
+        if ($author = $this->modx->getObject('tickets\Model\TicketAuthor', array('id' => $ticket['createdby']))) {
             $properties = $author->get('properties');
             if (!empty($properties['subscribers'])) {
                 $authorBody = null;
@@ -1354,8 +1371,8 @@ class Tickets
     {
         $owner_uid = $reply_uid = $reply_email = null;
         $subscribers = array();
-        $q = $this->modx->newQuery('TicketThread');
-        $q->leftJoin('modResource', 'modResource', 'TicketThread.resource = modResource.id');
+        $q = $this->modx->newQuery('tickets\Model\TicketThread');
+        $q->leftJoin('MODX\Revolution\modResource', 'MODX\Revolution\modResource', 'TicketThread.resource = modResource.id');
         $q->select('modResource.createdby as uid, modResource.id as resource, modResource.pagetitle, TicketThread.subscribers');
         $q->where(array('TicketThread.id' => $comment['thread']));
         if ($q->prepare() && $q->stmt->execute()) {
@@ -1376,7 +1393,7 @@ class Tickets
 
         // It is a reply for a comment
         if ($comment['parent']) {
-            $q = $this->modx->newQuery('TicketComment');
+            $q = $this->modx->newQuery('tickets\Model\TicketComment');
             $q->select('TicketComment.createdby as uid, TicketComment.text, TicketComment.email');
             $q->where(array('TicketComment.id' => $comment['parent']));
             if ($q->prepare() && $q->stmt->execute()) {
@@ -1491,7 +1508,7 @@ class Tickets
         }
 
         /** @var TicketQueue $queue */
-        $queue = $this->modx->newObject('TicketQueue', array(
+        $queue = $this->modx->newObject('tickets\Model\TicketQueue', array(
                 'uid' => $uid,
                 'subject' => $subject,
                 'body' => $body,
@@ -1529,7 +1546,7 @@ class Tickets
             return $this->error('ticket_err_access_denied');
         }
         /** @var TicketThread $thread */
-        if ($thread = $this->modx->getObject('TicketThread', array('name' => $name))) {
+        if ($thread = $this->modx->getObject('tickets\Model\TicketThread', array('name' => $name))) {
             $message = $thread->Subscribe()
                 ? 'ticket_thread_subscribed'
                 : 'ticket_thread_unsubscribed';
@@ -1554,7 +1571,7 @@ class Tickets
             return $this->error('ticket_err_access_denied');
         }
         /** @var TicketsSection $section */
-        if ($section = $this->modx->getObject('TicketsSection', array('id' => $id, 'class_key' => 'TicketsSection'))) {
+        if ($section = $this->modx->getObject('tickets\Model\TicketsSection', array('id' => $id, 'class_key' => 'tickets\Model\TicketsSection'))) {
             $message = $section->Subscribe()
                 ? 'tickets_section_subscribed'
                 : 'tickets_section_unsubscribed';
@@ -1579,7 +1596,7 @@ class Tickets
             return $this->error('ticket_err_access_denied');
         }
         /** @var TicketsSection $section */
-        if ($profile = $this->modx->getObject('TicketAuthor', array('id' => $id))) {
+        if ($profile = $this->modx->getObject('tickets\Model\TicketAuthor', array('id' => $id))) {
             $message = $profile->Subscribe()
                 ? 'tickets_author_subscribed'
                 : 'tickets_author_unsubscribed';
@@ -1788,7 +1805,7 @@ class Tickets
             if (!empty($_SESSION[$key])) {
                 // Bound criteria instead of string interpolation: the
                 // session value originates from a cookie (#237).
-                $this->modx->removeCollection('TicketView', array(
+                $this->modx->removeCollection('tickets\Model\TicketView', array(
                     'uid' => 0,
                     'guest_key' => $_SESSION[$key],
                     'parent' => $resource,
@@ -1802,8 +1819,8 @@ class Tickets
             'guest_key' => $guest_key,
             'parent' => $resource,
         );
-        if (!$view = $this->modx->getObject('TicketView', $key)) {
-            $view = $this->modx->newObject('TicketView');
+        if (!$view = $this->modx->getObject('tickets\Model\TicketView', $key)) {
+            $view = $this->modx->newObject('tickets\Model\TicketView');
             $view->fromArray($key, '', true, true);
         }
         $view->set('timestamp', date('Y-m-d H:i:s'));
@@ -1840,7 +1857,7 @@ class Tickets
      *
      * @return array|string
      */
-    public function fileUpload($data, $class = 'Ticket')
+    public function fileUpload($data, $class = 'tickets\Model\Ticket')
     {
         if (!$this->authenticated || empty($this->config['allowFiles'])) {
             return $this->error('ticket_err_access_denied');
@@ -1874,7 +1891,7 @@ class Tickets
      *
      * @return array|string
      */
-    public function fileUploadComment($data, $class = 'TicketComment')
+    public function fileUploadComment($data, $class = 'tickets\Model\TicketComment')
     {
         if (!$this->authenticated || empty($this->config['allowFiles'])) {
             return $this->error('ticket_err_access_denied');

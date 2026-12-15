@@ -12,7 +12,10 @@
 
 class modX
 {
+    const LOG_LEVEL_DEBUG = 1;
+    const LOG_LEVEL_INFO = 2;
     const LOG_LEVEL_ERROR = 3;
+    const LOG_LEVEL_WARN = 4;
 
     public $context;
     public $error;
@@ -309,3 +312,13 @@ class CommentTestObject
         return true;
     }
 }
+
+// The MODX 3 spike namespaces the Tickets service under Tickets\,
+// whose constructor type-hints \MODX\Revolution\modX; alias the
+// stub so unit tests can instantiate it (spike branch only).
+class_alias('modX', 'MODX\\Revolution\\modX');
+
+// Stub for the MODX 3 processor response (spike branch): the real
+// class lives in MODX\Revolution\Processors and the unit harness
+// only needs success/isError/message behavior.
+eval('namespace MODX\\Revolution\\Processors; class ProcessorResponse { public $modx; public $response; public function __construct($modx = null, $response = array()) { $this->modx = $modx; $this->response = $response; } public function isError() { return empty($this->response[\'success\']); } public function getMessage() { return isset($this->response[\'message\']) ? $this->response[\'message\'] : \'\'; } }');
