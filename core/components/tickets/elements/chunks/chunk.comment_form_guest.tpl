@@ -12,7 +12,7 @@
 
         <div class="form-group">
             <label for="comment-name">[[%ticket_comment_name]]</label>
-            <input type="text" name="name" value="[[+name]]" id="comment-name" class="form-control"/>
+            <input type="text" name="name" value="[[+name:htmlent]]" id="comment-name" class="form-control"/>
             <span class="error"></span>
         </div>
 

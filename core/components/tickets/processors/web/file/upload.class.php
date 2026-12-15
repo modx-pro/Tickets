@@ -22,16 +22,15 @@ class TicketFileUploadProcessor extends modObjectProcessor
         if (!$this->ticket = $this->modx->getObject('Ticket', $tid)) {
             $this->ticket = $this->modx->newObject('Ticket');
             $this->ticket->set('id', 0);
-        } elseif ($this->ticket->get('createdby') != $this->modx->user->id
-            && !$this->modx->user->isMember('Administrator')
-        ) {
+        } elseif (!$this->isAllowedOwner($this->ticket)) {
             return $this->modx->lexicon('access_denied');
         }
 
-        // The media source is server-configured only; a request-supplied
-        // `source` must never select an arbitrary (e.g. web-accessible) source.
-        $sourceId = (int)$this->modx->getOption('tickets.source_default', null,
-            $this->modx->getOption('default_media_source'));
+        // The media source is server-configured only (initialized
+        // Tickets service config, then system settings); a
+        // request-supplied `source` must never select an arbitrary
+        // (e.g. web-accessible) source.
+        $sourceId = $this->resolveSourceId();
         if ($sourceId) {
             /** @var modMediaSource $mediaSource */
             $mediaSource = $this->modx->getObject('sources.modMediaSource', $sourceId);
@@ -57,6 +56,40 @@ class TicketFileUploadProcessor extends modObjectProcessor
     }
 
 
+    /**
+     * @param Ticket $object
+     *
+     * @return bool
+     */
+    protected function isAllowedOwner($object)
+    {
+        if ($this->modx->user->get('sudo') || $this->modx->user->isMember('Administrator')
+            || $this->modx->hasPermission('edit_document')
+        ) {
+            return true;
+        }
+        $createdBy = (int)$object->get('createdby');
+
+        return $createdBy > 0 && $createdBy === (int)$this->modx->user->id;
+    }
+
+
+    /**
+     * @return int
+     */
+    protected function resolveSourceId()
+    {
+        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+        if ($Tickets instanceof Tickets && !empty($Tickets->config['source'])) {
+            return (int)$Tickets->config['source'];
+        }
+
+        return (int)$this->modx->getOption('tickets.source_default', null,
+            $this->modx->getOption('default_media_source'));
+    }
+
+
     public function process()
     {
         if (!$data = $this->handleFile()) {
@@ -79,9 +112,13 @@ class TicketFileUploadProcessor extends modObjectProcessor
             $allowed_extensions = array_map('trim', explode(',', strtolower($properties['allowedFileTypes'])));
         }
         // Fail closed: without an allowlist on the configured source
-        // only (safe) image extensions are accepted.
-        $effective_extensions = !empty($allowed_extensions) ? $allowed_extensions : $image_extensions;
-        if (empty($effective_extensions) || !in_array($extension, $effective_extensions)) {
+        // only (safe) image extensions are accepted; with neither
+        // list configured, fall back to the same hardcoded image
+        // list the snippets use.
+        $effective_extensions = !empty($allowed_extensions)
+            ? $allowed_extensions
+            : (!empty($image_extensions) ? $image_extensions : array('jpg', 'jpeg', 'png', 'gif'));
+        if (!in_array($extension, $effective_extensions)) {
             @unlink($data['tmp_name']);
             return $this->failure($this->modx->lexicon('ticket_err_file_ext'));
         } elseif (in_array($extension, $image_extensions)) {

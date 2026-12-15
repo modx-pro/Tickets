@@ -31,14 +31,45 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
 
 
     /**
+     * Server-side Tickets configuration value (see the create
+     * processor): initialized service config first, then the thread
+     * properties persisted by the snippet. Never request properties.
+     *
+     * @param string $key
+     * @param mixed $default
+     *
+     * @return mixed
+     */
+    private function ticketsConfigValue($key, $default = null)
+    {
+        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+        if ($Tickets instanceof Tickets && array_key_exists($key, $Tickets->config)
+            && $Tickets->config[$key] !== '' && $Tickets->config[$key] !== null
+        ) {
+            return $Tickets->config[$key];
+        }
+        $threadName = $this->getProperty('thread');
+        if ($threadName) {
+            $thread = $this->modx->getObject('TicketThread', array('name' => $threadName));
+            if ($thread && method_exists($thread, 'getProperties')) {
+                $properties = $thread->getProperties();
+                if (is_array($properties) && array_key_exists($key, $properties)) {
+                    return $properties[$key];
+                }
+            }
+        }
+
+        return $default;
+    }
+
+
+    /**
      * @return bool
      */
     private function configAllowsGuest()
     {
-        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-
-        return $Tickets instanceof Tickets && !empty($Tickets->config['allowGuest']);
+        return !empty($this->ticketsConfigValue('allowGuest'));
     }
 
 
@@ -65,11 +96,8 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
                 return $this->modx->lexicon('ticket_comment_err_wrong_user');
             }
         } else {
-            /** @var Tickets $Tickets */
-            $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-                $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-            $configAllowsGuestEdit = $Tickets instanceof Tickets
-                && !empty($Tickets->config['allowGuest']) && !empty($Tickets->config['allowGuestEdit']);
+            $configAllowsGuestEdit = !empty($this->ticketsConfigValue('allowGuest'))
+                && !empty($this->ticketsConfigValue('allowGuestEdit'));
             if (!$configAllowsGuestEdit) {
                 return $this->modx->lexicon('ticket_comment_err_guest_edit');
             } elseif (!isset($_SESSION['TicketComments']['ids'][$this->object->get('id')])) {
@@ -90,8 +118,8 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
             return $this->modx->lexicon('ticket_err_unpublished_comment');
         }
 
-        // Required fields
-        $requiredFields = array_map('trim', explode(',', $this->getProperty('requiredFields', 'name,email')));
+        // Required fields from server-side config, never from the request
+        $requiredFields = array_map('trim', explode(',', (string)$this->ticketsConfigValue('requiredFields', 'name,email')));
         foreach ($requiredFields as $field) {
             $value = $this->modx->stripTags(trim($this->getProperty($field)));
             if (empty($value)) {
@@ -108,6 +136,12 @@ class TicketCommentUpdateProcessor extends modObjectUpdateProcessor
             }
         }
 
+        // Email is validated unconditionally when present (see create).
+        $email = trim((string)$this->getProperty('email'));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $this->setProperty('email', '');
+            $this->addFieldError('email', $this->modx->lexicon('ticket_comment_err_email'));
+        }
         if (!$text = trim($this->getProperty('text'))) {
             return $this->modx->lexicon('ticket_comment_err_empty');
         }

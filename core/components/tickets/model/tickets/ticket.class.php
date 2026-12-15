@@ -10,6 +10,7 @@ class Ticket extends modResource
     public $showInContextMenu = false;
     public $allowChildrenResources = false;
     private $_oldAuthor = 0;
+    private $_jevixSaving = false;
 
 
     /**
@@ -204,6 +205,8 @@ class Ticket extends modResource
         if (empty($properties['disable_jevix'])) {
             $content = $this->Jevix($content, false);
             if ($content === false) {
+                $this->xpdo->log(modX::LOG_LEVEL_ERROR,
+                    '[Tickets] Jevix snippet is unavailable: ticket content for #' . $this->get('id') . ' is not displayed.');
                 $content = '';
             }
         }
@@ -341,6 +344,9 @@ class Ticket extends modResource
             if ($jevix) {
                 $introtext = $this->Jevix($introtext);
             }
+        }
+        if ($introtext === false) {
+            $introtext = '';
         }
 
         return $introtext;
@@ -705,6 +711,30 @@ class Ticket extends modResource
      */
     public function save($cacheFlag = null)
     {
+        // Sanitize content on every save path (front-end, mgr, API),
+        // not only in Tickets::saveTicket(). Fail closed when Jevix
+        // is required but unavailable instead of storing raw markup.
+        // The guard prevents recursion via getProperties() legacy
+        // conversion, which may call save() itself.
+        if (!$this->_jevixSaving && $this->isDirty('content') && $this->get('content') !== ''
+            && $this->get('content') !== null
+        ) {
+            $this->_jevixSaving = true;
+            $properties = $this->getProperties();
+            if (empty($properties['disable_jevix'])) {
+                $cleanContent = $this->Jevix($this->get('content'), 'Ticket');
+                if ($cleanContent === false) {
+                    $this->_jevixSaving = false;
+                    $this->xpdo->log(modX::LOG_LEVEL_ERROR,
+                        '[Tickets] Refusing to save Ticket #' . $this->get('id') . ': Jevix snippet is unavailable.');
+                    return false;
+                }
+                if ($cleanContent !== $this->get('content')) {
+                    $this->set('content', $cleanContent);
+                }
+            }
+            $this->_jevixSaving = false;
+        }
         if ($this->xpdo->getOption('tickets.auto_introtext', null, true)
             && $this->get('content') !== ''
             && $this->get('content') !== null

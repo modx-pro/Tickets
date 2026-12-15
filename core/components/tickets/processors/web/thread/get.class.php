@@ -17,24 +17,16 @@ class GetThreadProcessor extends modProcessor
     {
         $thread = $this->getProperty('thread');
         if (!$this->object = $this->modx->getObject($this->classKey, array('name' => $thread))) {
-            // Do not let unauthenticated reads create thread rows
-            // unless guest commenting is enabled server-side.
-            $authenticated = $this->modx->user->isAuthenticated($this->modx->context->key);
-            if (!$authenticated) {
-                $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-                    $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-                if (!($Tickets instanceof Tickets) || empty($Tickets->config['allowGuest'])) {
-                    return false;
-                }
-            }
+            // Reads never create threads: an unsaved stub yields an
+            // empty list below. Threads are created by the snippet
+            // on render (and by comment creation flows).
             $this->object = $this->modx->newObject($this->classKey);
             $this->object->fromArray(array(
                 'name' => $thread,
                 'createdby' => $this->modx->user->get('id'),
                 'createdon' => date('Y-m-d H:i:s'),
-                'resource' => $this->modx->resource->get('id'),
+                'resource' => $this->modx->resource ? $this->modx->resource->get('id') : 0,
             ));
-            $this->object->save();
         } else {
             if ($this->object->deleted == 1) {
                 $this->modx->error->message = $this->modx->lexicon('ticket_thread_err_deleted');
@@ -97,6 +89,9 @@ class GetThreadProcessor extends modProcessor
      */
     public function checkCommentLast()
     {
+        if (empty($this->comments)) {
+            return;
+        }
         if (!$this->object->get('comment_last') && $key = key(array_slice($this->comments, -1, 1, true))) {
             $comment = $this->comments[$key];
             $this->object->fromArray(array(
@@ -116,7 +111,8 @@ class GetThreadProcessor extends modProcessor
         $data = $this->comments;
         $this->comments = array();
         foreach ($data as $id => &$row) {
-            if (empty($row['parent'])) {
+            if (empty($row['parent']) || !isset($data[$row['parent']])) {
+                // Orphaned by the published/deleted filter: show as top-level
                 $this->comments[$id] = &$row;
             } else {
                 $data[$row['parent']]['children'][$id] = &$row;

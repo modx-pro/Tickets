@@ -163,6 +163,14 @@ class Tickets
         if (empty($action)) {
             return false;
         }
+        // Manager processors are never reachable from the web context,
+        // regardless of tickets permissions a web member may hold.
+        if (strpos($action, 'mgr/') === 0 && !$this->modx->user->hasSessionContext('mgr')) {
+            return new modProcessorResponse($this->modx, array(
+                'success' => false,
+                'message' => $this->modx->lexicon('access_denied'),
+            ));
+        }
         $this->modx->error->reset();
         $processorsPath = !empty($this->config['processorsPath'])
             ? $this->config['processorsPath']
@@ -291,11 +299,28 @@ class Tickets
             }
         }
 
+        // `disable_jevix` is a section/ticket property, not a Tickets
+        // config key: resolve it from the parent section (or the
+        // ticket being updated) so trusted sections keep their HTML.
+        $disableJevix = !empty($this->config['disable_jevix']);
+        if (!$disableJevix) {
+            $sectionId = !empty($data['parent']) ? (int)$data['parent'] : 0;
+            if (!$sectionId && !empty($data['tid'])
+                && $existingTicket = $this->modx->getObject('Ticket', (int)$data['tid'])
+            ) {
+                $sectionId = (int)$existingTicket->get('parent');
+            }
+            if ($sectionId && $section = $this->modx->getObject('TicketsSection', $sectionId)) {
+                $sectionProperties = $section->getProperties();
+                $disableJevix = !empty($sectionProperties['disable_jevix']);
+            }
+        }
+
         $fields = array();
         foreach ($allowedFields as $field) {
             if (in_array($field, $allowedFields) && array_key_exists($field, $data)) {
                 $value = $data[$field];
-                if ($field === 'content' && empty($this->config['disable_jevix'])
+                if ($field === 'content' && !$disableJevix
                     && !in_array($field, $bypassFields)
                 ) {
                     // Never store unsanitized ticket content (stored-XSS
@@ -738,10 +763,17 @@ class Tickets
             } elseif (!isset($_SESSION['TicketComments']['ids'][$id])) {
                 return $this->error($this->modx->lexicon('ticket_comment_err_wrong_user'));
             }
-        } elseif ($this->modx->getCount('TicketComment', array('parent' => $comment['id']))) {
+        }
+        // Same rules the update processor enforces for every actor;
+        // guests must not see an edit form the save will reject.
+        if ($this->modx->getCount('TicketComment', array('parent' => $comment['id']))) {
             return $this->error($this->modx->lexicon('ticket_comment_err_has_replies'));
         } elseif ($time >= $time_limit) {
             return $this->error($this->modx->lexicon('ticket_comment_err_no_time'));
+        } elseif (!empty($comment['deleted'])) {
+            return $this->error($this->modx->lexicon('ticket_err_deleted_comment'));
+        } elseif (empty($comment['published'])) {
+            return $this->error($this->modx->lexicon('ticket_err_unpublished_comment'));
         }
 
         $data = array(
@@ -1331,6 +1363,11 @@ class Tickets
         $email = trim($email);
 
         if (empty($uid) && (empty($this->config['allowGuestEmails']) || empty($email))) {
+            return false;
+        }
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $this->modx->log(modX::LOG_LEVEL_ERROR, '[Tickets] Refusing to queue email for invalid address: ' . $email);
+
             return false;
         }
 

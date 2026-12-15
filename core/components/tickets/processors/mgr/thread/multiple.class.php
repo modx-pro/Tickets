@@ -2,7 +2,6 @@
 
 class TicketThreadMultipleProcessor extends modProcessor
 {
-    public $permission = 'thread_close';
 
 
     /**

@@ -2,7 +2,6 @@
 
 class TicketCommentMultipleProcessor extends modProcessor
 {
-    public $permission = 'comment_save';
 
 
     /**

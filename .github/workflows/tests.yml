@@ -69,16 +69,17 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-cmd="mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' modx"
           --health-interval=10s
           --health-timeout=5s
-          --health-retries=10
+          --health-retries=20
     steps:
       - uses: actions/checkout@v5
       - name: Checkout pdoTools dependency (MODX 2)
         uses: actions/checkout@v5
         with:
           repository: modx-pro/pdoTools
+          ref: v2.14.1
           path: pdotools-src
       - uses: shivammathur/setup-php@v2
         with:

@@ -22,6 +22,9 @@
             "ModxPro\\Tickets\\Tests\\": "tests/"
         }
     },
+    "require": {
+        "php": ">=8.0"
+    },
     "require-dev": {
         "phpunit/phpunit": "^9.6 || ^10.5 || ^11.5"
     },

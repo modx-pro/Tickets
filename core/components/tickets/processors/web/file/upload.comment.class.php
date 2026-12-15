@@ -17,15 +17,12 @@ class TicketFileUploadCommentProcessor extends TicketFileUploadProcessor
         if (!$this->ticket = $this->modx->getObject('TicketComment', $tid)) {
             $this->ticket = $this->modx->newObject('TicketComment');
             $this->ticket->set('id', 0);
-        } elseif ($this->ticket->get('createdby') != $this->modx->user->id
-            && !$this->modx->user->isMember('Administrator')
-        ) {
+        } elseif (!$this->isAllowedOwner($this->ticket)) {
             return $this->modx->lexicon('access_denied');
         }
 
         // Server-configured source only (see TicketFileUploadProcessor).
-        $sourceId = (int)$this->modx->getOption('tickets.source_default', null,
-            $this->modx->getOption('default_media_source'));
+        $sourceId = $this->resolveSourceId();
         if ($sourceId) {
             /** @var modMediaSource $mediaSource */
             $mediaSource = $this->modx->getObject('sources.modMediaSource', $sourceId);
@@ -44,6 +41,25 @@ class TicketFileUploadCommentProcessor extends TicketFileUploadProcessor
         $this->class = 'TicketComment';
 
         return true;
+    }
+
+
+    /**
+     * Guest comments have createdby=0: their owner is proven by the
+     * session record created when the comment was posted.
+     *
+     * @param TicketComment $object
+     *
+     * @return bool
+     */
+    protected function isAllowedOwner($object)
+    {
+        if (parent::isAllowedOwner($object)) {
+            return true;
+        }
+
+        return (int)$object->get('createdby') === 0
+            && isset($_SESSION['TicketComments']['ids'][$object->get('id')]);
     }
 }
 
