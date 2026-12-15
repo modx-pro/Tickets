@@ -174,6 +174,11 @@ class TicketFileUploadProcessor extends modObjectProcessor
             'type' => $type,
             'createdon' => date('Y-m-d H:i:s'),
             'createdby' => $this->modx->user->id,
+            // thumb is NOT NULL without a default: leaving it unset
+            // makes the insert fail outright on strict-mode MySQL
+            // (the processor ignores save()'s result, so uploads
+            // appeared to succeed but no row was persisted).
+            'thumb' => '',
             'deleted' => 0,
             'hash' => $data['hash'],
             'size' => $data['size'],
