@@ -12,6 +12,7 @@ if (!empty($scriptProperties['TicketsInit'])) {
     $Tickets->initialize($modx->context->key, $scriptProperties);
 }
 
+$subscribed = 0;
 if ($profile = $modx->getObject('TicketAuthor', array('id' => $scriptProperties['createdby']))) {
     $properties = $profile->get('properties');
     if (!empty($properties['subscribers'])) {

@@ -28,7 +28,9 @@ class TicketQueue extends xPDOSimpleObject
         if ($user = $this->getOne('User')) {
             $profile = $user->getOne('Profile');
             if (!$user->get('active') || !$profile || $profile->get('blocked')) {
-                return 'This user is not active.';
+                $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
+                    '[Tickets] TicketQueue letter #' . $this->get('id') . ' skipped: user is not active.');
+                return false;
             }
             if (empty($email)) {
                 $email = $profile->get('email');
@@ -36,7 +38,9 @@ class TicketQueue extends xPDOSimpleObject
         }
 
         if (empty($email)) {
-            return 'Could not get email.';
+            $this->xpdo->log(xPDO::LOG_LEVEL_ERROR,
+                '[Tickets] TicketQueue letter #' . $this->get('id') . ' skipped: no recipient email.');
+            return false;
         }
 
         $mail->address('to', $email);

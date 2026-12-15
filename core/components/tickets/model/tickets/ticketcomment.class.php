@@ -97,8 +97,8 @@ class TicketComment extends xPDOSimpleObject
             $children = $this->getMany('Children');
             /** @var TicketComment $child */
             foreach ($children as $child) {
-                $child->set('parent', $to);
-                $child->save();
+                // Move the whole subtree: thread changes, parent stays.
+                $child->changeThread($from, $to);
             }
 
             $old_thread->updateLastComment();

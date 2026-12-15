@@ -203,7 +203,7 @@ class TicketFile extends xPDOSimpleObject
     public function save($cacheFlag = null)
     {
         if ($this->isDirty('parent')) {
-            if ($this->prepareSource()) {
+            if ($this->prepareSource() === true) {
                 $old_path = $this->get('path');
                 $file = $this->get('file');
                 $new_path = $this->get('parent') . '/';

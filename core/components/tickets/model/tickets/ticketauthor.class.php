@@ -110,14 +110,18 @@ class TicketAuthor extends xPDOObject
                 if (!empty($rating)) {
                     $this->set('rating', $this->get('rating') - $rating);
                 }
-                if (!empty($rating) && $field = $this->_getTotalField($type)) {
+                if ($field = $this->_getTotalField($type)) {
                     if (strpos($type, 'vote_') === 0) {
                         $this->set($field, $this->get($field) - $rating);
                         $field .= $rating > 0
                             ? '_up'
                             : '_down';
+                        $this->set($field, $this->get($field) - 1);
+                    } else {
+                        // Counters move even when the rating weight is
+                        // configured as 0 (mirrors addAction()).
+                        $this->set($field, $this->get($field) - 1);
                     }
-                    $this->set($field, $this->get($field) - 1);
                 }
                 $this->save();
             } else {

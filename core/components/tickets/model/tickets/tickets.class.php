@@ -240,7 +240,7 @@ class Tickets
             if (!empty($this->config[$is_redir])) {
                 $url = $this->modx->makeUrl((int)$this->config[$is_redir], '', '', 'full');
             } else {
-                $url = $_SERVER['HTTP_REFERER'];
+                $url = $_SERVER['HTTP_REFERER'] ?? '';
                 if (!preg_match('/\b' . $id . '\b/', $url)) {
                     $url .= strpos($url, '?') !== false
                         ? '&tid=' . $id
@@ -394,7 +394,7 @@ class Tickets
                 if (!empty($this->config['redirectUnpublished'])) {
                     $url = $this->modx->makeUrl((int)$this->config['redirectUnpublished'], '', '', 'full');
                 } else {
-                    $url = $_SERVER['HTTP_REFERER'];
+                    $url = $_SERVER['HTTP_REFERER'] ?? '';
                     if (!preg_match('/\b' . $id . '\b/', $url)) {
                         $url .= strpos($url, '?') !== false
                             ? '&tid=' . $id
