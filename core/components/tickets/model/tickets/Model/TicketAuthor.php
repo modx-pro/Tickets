@@ -1,11 +1,17 @@
 <?php
+namespace tickets\Model;
+
+use xPDO\xPDO;
 
 /**
- * @property int $id
- * @property string createdon
+ * Class TicketAuthor
+ *
+ *
+ * @package tickets\Model
  */
-class TicketAuthor extends xPDOObject
+class TicketAuthor extends \xPDO\Om\xPDOObject
 {
+
     protected $_ratings = array();
 
 
@@ -21,7 +27,7 @@ class TicketAuthor extends xPDOObject
     public function addAction($type, $id, $ticket_id, $createdby, $multiplier = 1)
     {
         /** @var Ticket $ticket */
-        $ticket = $this->xpdo->getObject('modResource', array('id' => $ticket_id));
+        $ticket = $this->xpdo->getObject('MODX\Revolution\modResource', array('id' => $ticket_id));
         if (!$ticket || !($ticket instanceof Ticket) || empty($type)) {
             return false;
         }
@@ -43,8 +49,8 @@ class TicketAuthor extends xPDOObject
                 'createdby' => $createdby,
             );
             /** @var TicketAuthorAction $action */
-            if (!$action = $this->xpdo->getObject('TicketAuthorAction', $key)) {
-                $action = $this->xpdo->newObject('TicketAuthorAction');
+            if (!$action = $this->xpdo->getObject('tickets\Model\TicketAuthorAction', $key)) {
+                $action = $this->xpdo->newObject('tickets\Model\TicketAuthorAction');
                 $action->fromArray($key, '', true, true);
                 $action->fromArray(array(
                     'rating' => $rating,
@@ -98,9 +104,9 @@ class TicketAuthor extends xPDOObject
             'createdby' => $createdby,
         );
         /** @var TicketAuthorAction $action */
-        if ($action = $this->xpdo->getObject('TicketAuthorAction', $key)) {
+        if ($action = $this->xpdo->getObject('tickets\Model\TicketAuthorAction', $key)) {
             if ($section = $action->getOne('Section')) {
-                if ($ticket = $action->getOne('Ticket')) {
+                if ($ticket = $action->getOne('tickets\Model\Ticket')) {
                     $this->_updateTotal($type, $ticket, $section, 0, true);
                 }
             }
@@ -149,19 +155,19 @@ class TicketAuthor extends xPDOObject
         if ($updateTotals) {
             $this->updateTotals();
 
-            $classes = array('TicketsSection', 'Ticket');
+            $classes = array('tickets\Model\TicketsSection', 'tickets\Model\Ticket');
             foreach ($classes as $class) {
                 $c = $this->xpdo->newQuery($class, array('createdby' => $this->id));
-                if ($class != 'TicketComment') {
+                if ($class != 'tickets\Model\TicketComment') {
                     $c->where(array('class_key' => $class));
                 }
-                $c->leftJoin('TicketTotal', 'Total');
+                $c->leftJoin('tickets\Model\TicketTotal', 'Total');
                 $c->select($class . '.id');
-                $c->select($this->xpdo->getSelectColumns('TicketTotal', 'Total', '', array('id'), true));
+                $c->select($this->xpdo->getSelectColumns('tickets\Model\TicketTotal', 'Total', '', array('id'), true));
                 if ($c->prepare() && $c->stmt->execute()) {
                     while ($row = $c->stmt->fetch(PDO::FETCH_ASSOC)) {
                         /** @var TicketTotal $total */
-                        $total = $this->xpdo->newObject('TicketTotal');
+                        $total = $this->xpdo->newObject('tickets\Model\TicketTotal');
                         if (is_null($row['class'])) {
                             $row['class'] = $class;
                         } else {
@@ -186,12 +192,12 @@ class TicketAuthor extends xPDOObject
     {
         $action = 'ticket';
         if ($clearActions) {
-            $this->xpdo->removeCollection('TicketAuthorAction', array('owner' => $this->id, 'action' => $action));
+            $this->xpdo->removeCollection('tickets\Model\TicketAuthorAction', array('owner' => $this->id, 'action' => $action));
         }
 
-        $c = $this->xpdo->newQuery('Ticket', array(
+        $c = $this->xpdo->newQuery('tickets\Model\Ticket', array(
             'createdby' => $this->id,
-            'class_key' => 'Ticket',
+            'class_key' => 'tickets\Model\Ticket',
             'published' => 1,
             'deleted' => 0,
         ));
@@ -218,7 +224,7 @@ class TicketAuthor extends xPDOObject
                     $keys = array_keys($record);
                     $fields = '`' . implode('`,`', $keys) . '`';
                     $placeholders = substr(str_repeat('?,', count($keys)), 0, -1);
-                    $sql = "INSERT INTO {$this->xpdo->getTableName('TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
+                    $sql = "INSERT INTO {$this->xpdo->getTableName('tickets\Model\TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
                     $this->xpdo->prepare($sql)->execute(array_values($record));
                 }
             }
@@ -233,16 +239,16 @@ class TicketAuthor extends xPDOObject
     {
         $action = 'comment';
         if ($clearActions) {
-            $this->xpdo->removeCollection('TicketAuthorAction', array('owner' => $this->id, 'action' => $action));
+            $this->xpdo->removeCollection('tickets\Model\TicketAuthorAction', array('owner' => $this->id, 'action' => $action));
         }
 
-        $c = $this->xpdo->newQuery('TicketComment', array(
+        $c = $this->xpdo->newQuery('tickets\Model\TicketComment', array(
             'createdby' => $this->id,
             'published' => 1,
             'deleted' => 0,
         ));
-        $c->innerJoin('TicketThread', 'Thread');
-        $c->innerJoin('Ticket', 'Ticket', 'Ticket.id = Thread.resource AND Ticket.class_key = "Ticket"');
+        $c->innerJoin('tickets\Model\TicketThread', 'Thread');
+        $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = Thread.resource AND Ticket.class_key = "tickets\Model\Ticket"');
         $c->select('
             TicketComment.id, TicketComment.createdby, TicketComment.createdon,
             Ticket.id as ticket, Ticket.parent as section
@@ -268,7 +274,7 @@ class TicketAuthor extends xPDOObject
                     $keys = array_keys($record);
                     $fields = '`' . implode('`,`', $keys) . '`';
                     $placeholders = substr(str_repeat('?,', count($keys)), 0, -1);
-                    $sql = "INSERT INTO {$this->xpdo->getTableName('TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
+                    $sql = "INSERT INTO {$this->xpdo->getTableName('tickets\Model\TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
                     $this->xpdo->prepare($sql)->execute(array_values($record));
                 }
             }
@@ -283,15 +289,15 @@ class TicketAuthor extends xPDOObject
     {
         $action = 'view';
         if ($clearActions) {
-            $this->xpdo->removeCollection('TicketAuthorAction', array('owner' => $this->id, 'action' => $action));
+            $this->xpdo->removeCollection('tickets\Model\TicketAuthorAction', array('owner' => $this->id, 'action' => $action));
         }
 
-        $c = $this->xpdo->newQuery('TicketView', array(
+        $c = $this->xpdo->newQuery('tickets\Model\TicketView', array(
             'uid' => $this->id,
             'Ticket.published' => 1,
             'Ticket.deleted' => 0,
         ));
-        $c->innerJoin('Ticket', 'Ticket', 'Ticket.id = TicketView.parent AND Ticket.class_key = "Ticket"');
+        $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketView.parent AND Ticket.class_key = "tickets\Model\Ticket"');
         $c->select('uid, timestamp, Ticket.id, Ticket.parent as section');
         if ($c->prepare() && $c->stmt->execute()) {
             while ($row = $c->stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -314,7 +320,7 @@ class TicketAuthor extends xPDOObject
                     $keys = array_keys($record);
                     $fields = '`' . implode('`,`', $keys) . '`';
                     $placeholders = substr(str_repeat('?,', count($keys)), 0, -1);
-                    $sql = "INSERT INTO {$this->xpdo->getTableName('TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
+                    $sql = "INSERT INTO {$this->xpdo->getTableName('tickets\Model\TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
                     $this->xpdo->prepare($sql)->execute(array_values($record));
                 }
             }
@@ -329,14 +335,14 @@ class TicketAuthor extends xPDOObject
     {
         $actions = array('star_ticket', 'star_comment');
         if ($clearActions) {
-            $this->xpdo->removeCollection('TicketAuthorAction', array('owner' => $this->id, 'action:IN' => $actions));
+            $this->xpdo->removeCollection('tickets\Model\TicketAuthorAction', array('owner' => $this->id, 'action:IN' => $actions));
         }
 
         foreach ($actions as $action) {
-            $c = $this->xpdo->newQuery('TicketStar', array('owner' => $this->id));
+            $c = $this->xpdo->newQuery('tickets\Model\TicketStar', array('owner' => $this->id));
             if ($action == 'star_ticket') {
-                $c->where(array('class' => 'Ticket'));
-                $c->innerJoin('Ticket', 'Ticket', 'Ticket.id = TicketStar.id AND Ticket.class_key = "Ticket"');
+                $c->where(array('class' => 'tickets\Model\Ticket'));
+                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketStar.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketStar.id, TicketStar.createdon, TicketStar.createdby,
                     Ticket.id as ticket, Ticket.parent as section
@@ -346,10 +352,10 @@ class TicketAuthor extends xPDOObject
                     'Ticket.deleted' => 0,
                 ));
             } else {
-                $c->where(array('class' => 'TicketComment'));
-                $c->innerJoin('TicketComment', 'Comment', 'Comment.id = TicketStar.id');
-                $c->innerJoin('TicketThread', 'Thread', 'Thread.id = Comment.thread');
-                $c->innerJoin('Ticket', 'Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "Ticket"');
+                $c->where(array('class' => 'tickets\Model\TicketComment'));
+                $c->innerJoin('tickets\Model\TicketComment', 'Comment', 'Comment.id = TicketStar.id');
+                $c->innerJoin('tickets\Model\TicketThread', 'Thread', 'Thread.id = Comment.thread');
+                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketStar.id, TicketStar.createdon, TicketStar.createdby,
                     Ticket.id as ticket, Ticket.parent as section
@@ -381,7 +387,7 @@ class TicketAuthor extends xPDOObject
                         $keys = array_keys($record);
                         $fields = '`' . implode('`,`', $keys) . '`';
                         $placeholders = substr(str_repeat('?,', count($keys)), 0, -1);
-                        $sql = "INSERT INTO {$this->xpdo->getTableName('TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
+                        $sql = "INSERT INTO {$this->xpdo->getTableName('tickets\Model\TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
                         $this->xpdo->prepare($sql)->execute(array_values($record));
                     }
                 }
@@ -397,14 +403,14 @@ class TicketAuthor extends xPDOObject
     {
         $actions = array('vote_ticket', 'vote_comment');
         if ($clearActions) {
-            $this->xpdo->removeCollection('TicketAuthorAction', array('owner' => $this->id, 'action:IN' => $actions));
+            $this->xpdo->removeCollection('tickets\Model\TicketAuthorAction', array('owner' => $this->id, 'action:IN' => $actions));
         }
 
         foreach ($actions as $action) {
-            $c = $this->xpdo->newQuery('TicketVote', array('owner' => $this->id));
+            $c = $this->xpdo->newQuery('tickets\Model\TicketVote', array('owner' => $this->id));
             if ($action == 'vote_ticket') {
-                $c->where(array('class' => 'Ticket'));
-                $c->innerJoin('Ticket', 'Ticket', 'Ticket.id = TicketVote.id AND Ticket.class_key = "Ticket"');
+                $c->where(array('class' => 'tickets\Model\Ticket'));
+                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketVote.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketVote.id, TicketVote.createdon, TicketVote.createdby, TicketVote.value,
                     Ticket.id as ticket, Ticket.parent as section, Ticket.createdon as ticket_date
@@ -414,10 +420,10 @@ class TicketAuthor extends xPDOObject
                     'Ticket.deleted' => 0,
                 ));
             } else {
-                $c->where(array('class' => 'TicketComment'));
-                $c->innerJoin('TicketComment', 'Comment', 'Comment.id = TicketVote.id');
-                $c->innerJoin('TicketThread', 'Thread', 'Thread.id = Comment.thread');
-                $c->innerJoin('Ticket', 'Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "Ticket"');
+                $c->where(array('class' => 'tickets\Model\TicketComment'));
+                $c->innerJoin('tickets\Model\TicketComment', 'Comment', 'Comment.id = TicketVote.id');
+                $c->innerJoin('tickets\Model\TicketThread', 'Thread', 'Thread.id = Comment.thread');
+                $c->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Thread.resource = Ticket.id AND Ticket.class_key = "tickets\Model\Ticket"');
                 $c->select('
                     TicketVote.id, TicketVote.createdon, TicketVote.createdby, TicketVote.value, TicketVote.owner,
                     Ticket.id as ticket, Ticket.parent as section, Ticket.createdon as ticket_date
@@ -463,7 +469,7 @@ class TicketAuthor extends xPDOObject
                         $keys = array_keys($record);
                         $fields = '`' . implode('`,`', $keys) . '`';
                         $placeholders = substr(str_repeat('?,', count($keys)), 0, -1);
-                        $sql = "INSERT INTO {$this->xpdo->getTableName('TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
+                        $sql = "INSERT INTO {$this->xpdo->getTableName('tickets\Model\TicketAuthorAction')} ({$fields}) VALUES ({$placeholders});";
                         $this->xpdo->prepare($sql)->execute(array_values($record));
                     }
                 }
@@ -486,18 +492,18 @@ class TicketAuthor extends xPDOObject
         );
         // Simple totals
         foreach ($fields as $field => $action) {
-            $c = $this->xpdo->newQuery('TicketAuthorAction', array(
+            $c = $this->xpdo->newQuery('tickets\Model\TicketAuthorAction', array(
                 'owner' => $this->id,
                 'action' => $action,
             ));
             $c->select('id');
-            $count = $this->xpdo->getCount('TicketAuthorAction', $c);
+            $count = $this->xpdo->getCount('tickets\Model\TicketAuthorAction', $c);
             $this->set($field, $count);
         }
         // Votes
         foreach (array('ticket', 'comment') as $field) {
             foreach (array('up', 'down') as $type) {
-                $count = $this->xpdo->getCount('TicketAuthorAction', array(
+                $count = $this->xpdo->getCount('tickets\Model\TicketAuthorAction', array(
                     'owner' => $this->id,
                     'rating:' . ($type == 'up' ? '>' : '<') => 0,
                     'action' => "vote_{$field}",
@@ -507,7 +513,7 @@ class TicketAuthor extends xPDOObject
         }
         // Votes rating
         foreach (array('ticket', 'comment') as $field) {
-            $c = $this->xpdo->newQuery('TicketAuthorAction', array(
+            $c = $this->xpdo->newQuery('tickets\Model\TicketAuthorAction', array(
                 'owner' => $this->id,
                 'action' => "vote_{$field}",
             ));
@@ -517,7 +523,7 @@ class TicketAuthor extends xPDOObject
             }
         }
         // Total rating
-        $c = $this->xpdo->newQuery('TicketAuthorAction', array('owner' => $this->id));
+        $c = $this->xpdo->newQuery('tickets\Model\TicketAuthorAction', array('owner' => $this->id));
         $c->select('SUM(rating)');
         if ($c->prepare() && $c->stmt->execute()) {
             $this->set('rating', floatval($c->stmt->fetchColumn()));
@@ -573,8 +579,8 @@ class TicketAuthor extends xPDOObject
     {
         if (!isset($this->_ratings[$section_id])) {
             /** @var TicketsSection $section */
-            if (!$section = $this->xpdo->getObject('TicketsSection', array('id' => $section_id))) {
-                $section = $this->xpdo->newObject('TicketsSection');
+            if (!$section = $this->xpdo->getObject('tickets\Model\TicketsSection', array('id' => $section_id))) {
+                $section = $this->xpdo->newObject('tickets\Model\TicketsSection');
             }
 
             $this->_ratings[$section_id] = $section->getProperties('ratings');
@@ -611,19 +617,19 @@ class TicketAuthor extends xPDOObject
     {
         $key = array(
             'id' => $section->id,
-            'class' => 'TicketsSection',
+            'class' => 'tickets\Model\TicketsSection',
         );
-        if (!$section_total = $this->xpdo->getObject('TicketTotal', $key)) {
-            $section_total = $this->xpdo->newObject('TicketTotal');
+        if (!$section_total = $this->xpdo->getObject('tickets\Model\TicketTotal', $key)) {
+            $section_total = $this->xpdo->newObject('tickets\Model\TicketTotal');
             $section_total->fromArray($key, '', true, true);
         }
 
         $key = array(
             'id' => $ticket->id,
-            'class' => 'Ticket',
+            'class' => 'tickets\Model\Ticket',
         );
-        if (!$ticket_total = $this->xpdo->getObject('TicketTotal', $key)) {
-            $ticket_total = $this->xpdo->newObject('TicketTotal');
+        if (!$ticket_total = $this->xpdo->getObject('tickets\Model\TicketTotal', $key)) {
+            $ticket_total = $this->xpdo->newObject('tickets\Model\TicketTotal');
             $ticket_total->fromArray($key, '', true, true);
         }
 
@@ -725,5 +731,4 @@ class TicketAuthor extends xPDOObject
 
         return ($found === false);
     }
-
 }

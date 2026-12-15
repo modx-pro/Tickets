@@ -1,7 +1,17 @@
 <?php
+namespace tickets\Model;
 
-class TicketAuthorAction extends xPDOObject
+use xPDO\xPDO;
+
+/**
+ * Class TicketAuthorAction
+ *
+ *
+ * @package tickets\Model
+ */
+class TicketAuthorAction extends \xPDO\Om\xPDOObject
 {
+
 
     /**
      * @param null $cacheFlag
@@ -18,5 +28,4 @@ class TicketAuthorAction extends xPDOObject
 
         return parent::save($cacheFlag);
     }
-
 }

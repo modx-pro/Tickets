@@ -36,8 +36,17 @@ $manager = $modx->getManager();
 /** @var \xPDO\Om\xPDOGenerator $generator */
 $generator = $manager->getGenerator();
 
-// Remove old generated model (MODX 2 mysql/ stubs and any previous
-// MODX 3 output for the Tickets\Model package).
+// The generated model is committed (tickets\Model\* under
+// model/tickets/Model/, hand-merged with the custom entity classes).
+// Regenerate only when it is absent (fresh schema iteration);
+// blind regeneration would overwrite the merged custom methods.
+$metadataPath = $sources['model'] . 'tickets/Model/metadata.mysql.php';
+if (file_exists($metadataPath)) {
+    $modx->log(modX::LOG_LEVEL_ERROR, 'Model already generated at ' . $metadataPath . ', skipping regeneration.');
+    return;
+}
+
+// Remove old generated model artifacts (MODX 2 mysql/ stubs).
 rrmdir($sources['model'] . PKG_NAME_LOWER . '/mysql');
 rrmdir($sources['model'] . 'Tickets');
 
@@ -60,7 +69,7 @@ if ($metadataFile !== null) {
     $data = file_get_contents($metadataFile);
     $data .= '
 $this->map[\'MODX\\Revolution\\modUser\'][\'composites\'][\'AuthorProfile\'] = array(
-  \'class\' => \'Tickets\\Model\\TicketAuthor\',
+  \'class\' => \'tickets\\Model\\TicketAuthor\',
   \'local\' => \'id\',
   \'foreign\' => \'id\',
   \'cardinality\' => \'one\',

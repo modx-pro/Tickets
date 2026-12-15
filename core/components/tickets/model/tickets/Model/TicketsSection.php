@@ -1,12 +1,17 @@
 <?php
+namespace tickets\Model;
 
-/** @noinspection PhpIncludeInspection */
-require_once MODX_CORE_PATH . 'components/tickets/processors/mgr/section/create.class.php';
-/** @noinspection PhpIncludeInspection */
-require_once MODX_CORE_PATH . 'components/tickets/processors/mgr/section/update.class.php';
+use xPDO\xPDO;
 
-class TicketsSection extends modResource
+/**
+ * Class TicketsSection
+ *
+ *
+ * @package tickets\Model
+ */
+class TicketsSection extends \MODX\Revolution\modResource
 {
+
     public $showInContextMenu = true;
     public $allowChildrenResources = false;
     private $_oldUri = '';
@@ -20,7 +25,7 @@ class TicketsSection extends modResource
     {
         parent:: __construct($xpdo);
 
-        $this->set('class_key', 'TicketsSection');
+        $this->set('class_key', 'tickets\Model\TicketsSection');
     }
 
 
@@ -226,10 +231,10 @@ class TicketsSection extends modResource
     {
         /** @var TicketTotal $total */
         if ($total = $this->getOne('Total')) {
-            return $total->get(TicketTotal::fieldsFor('TicketsSection'));
+            return $total->get(TicketTotal::fieldsFor('tickets\Model\TicketsSection'));
         }
 
-        return TicketTotal::createAndFetch($this->xpdo, $this->id, 'TicketsSection');
+        return TicketTotal::createAndFetch($this->xpdo, $this->id, 'tickets\Model\TicketsSection');
     }
 
 
@@ -242,11 +247,11 @@ class TicketsSection extends modResource
     {
         $rating = array('rating' => 0, 'rating_plus' => 0, 'rating_minus' => 0);
 
-        $q = $this->xpdo->newQuery('TicketVote');
-        $q->innerJoin('Ticket', 'Ticket', 'Ticket.id = TicketVote.id');
-        $q->innerJoin('TicketsSection', 'Section', 'Section.id = Ticket.parent');
+        $q = $this->xpdo->newQuery('tickets\Model\TicketVote');
+        $q->innerJoin('tickets\Model\Ticket', 'tickets\Model\Ticket', 'Ticket.id = TicketVote.id');
+        $q->innerJoin('tickets\Model\TicketsSection', 'Section', 'Section.id = Ticket.parent');
         $q->where(array(
-            'class' => 'Ticket',
+            'class' => 'tickets\Model\Ticket',
             'Section.id' => $this->id,
             'Ticket.deleted' => 0,
             'Ticket.published' => 1,
@@ -278,8 +283,8 @@ class TicketsSection extends modResource
      */
     public function getViewsCount()
     {
-        $q = $this->xpdo->newQuery('Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
-        $q->leftJoin('TicketView', 'Views');
+        $q = $this->xpdo->newQuery('tickets\Model\Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
+        $q->leftJoin('tickets\Model\TicketView', 'Views');
         $q->select('COUNT(Views.parent) as views');
 
         $count = 0;
@@ -298,8 +303,8 @@ class TicketsSection extends modResource
      */
     public function getStarsCount()
     {
-        $q = $this->xpdo->newQuery('Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
-        $q->leftJoin('TicketStar', 'Stars');
+        $q = $this->xpdo->newQuery('tickets\Model\Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
+        $q->leftJoin('tickets\Model\TicketStar', 'Stars');
         $q->select('COUNT(Stars.owner) as views');
 
         $count = 0;
@@ -318,9 +323,9 @@ class TicketsSection extends modResource
      */
     public function getCommentsCount()
     {
-        $q = $this->xpdo->newQuery('Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
-        $q->leftJoin('TicketThread', 'TicketThread', "`TicketThread`.`resource` = `Ticket`.`id`");
-        $q->leftJoin('TicketComment', 'TicketComment',
+        $q = $this->xpdo->newQuery('tickets\Model\Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
+        $q->leftJoin('tickets\Model\TicketThread', 'tickets\Model\TicketThread', "`TicketThread`.`resource` = `Ticket`.`id`");
+        $q->leftJoin('tickets\Model\TicketComment', 'tickets\Model\TicketComment',
             "`TicketThread`.`id` = `TicketComment`.`thread` AND `TicketComment`.`published` = 1 AND `TicketComment`.`deleted` = 0");
         $q->select('COUNT(`TicketComment`.`id`) as `comments`');
 
@@ -340,7 +345,7 @@ class TicketsSection extends modResource
      */
     public function getTicketsCount()
     {
-        return $this->xpdo->getCount('Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
+        return $this->xpdo->getCount('tickets\Model\Ticket', array('parent' => $this->id, 'published' => 1, 'deleted' => 0));
     }
 
 
@@ -373,20 +378,20 @@ class TicketsSection extends modResource
             ,'menu' => array('items' => array(
                 array(
                     'text' => $this->xpdo->lexicon('ticket')
-                    ,'handler' => 'function(itm,e) { var tree = Ext.getCmp("modx-resource-tree"); itm.classKey = "Ticket"; tree.createResourceHere(itm,e); }'
+                    ,'handler' => 'function(itm,e) { var tree = Ext.getCmp("modx-resource-tree"); itm.classKey = "tickets\Model\Ticket"; tree.createResourceHere(itm,e); }'
                 )
             ))
         );
         */
         $menu[] = array(
             'text' => $this->xpdo->lexicon('ticket_create_here'),
-            'handler' => 'function(itm,e) { var tree = Ext.getCmp("modx-resource-tree"); itm.classKey = "Ticket"; tree.createResourceHere(itm,e); }',
+            'handler' => 'function(itm,e) { var tree = Ext.getCmp("modx-resource-tree"); itm.classKey = "tickets\Model\Ticket"; tree.createResourceHere(itm,e); }',
         );
 
         $menu[] = '-';
         $menu[] = array(
             'text' => $this->xpdo->lexicon('tickets_section_duplicate'),
-            'handler' => 'function(itm,e) {itm.classKey = "TicketsSection"; this.duplicateResource(itm,e); }',
+            'handler' => 'function(itm,e) {itm.classKey = "tickets\Model\TicketsSection"; this.duplicateResource(itm,e); }',
         );
 
         if ($this->get('published')) {
@@ -538,7 +543,7 @@ class TicketsSection extends modResource
     {
         $count = 0;
         if (!empty($this->_oldUri) && $this->_oldUri != $this->get('uri')) {
-            $sql = "UPDATE {$this->xpdo->getTableName('Ticket')}
+            $sql = "UPDATE {$this->xpdo->getTableName('tickets\Model\Ticket')}
                 SET `uri` = REPLACE(`uri`,'{$this->_oldUri}','{$this->get('uri')}')
                 WHERE `parent` = {$this->get('id')}";
             $count = $this->xpdo->exec($sql);
@@ -589,7 +594,7 @@ class TicketsSection extends modResource
         }
 
         $properties = array();
-        $q = $this->xpdo->newQuery('TicketsSection', array('id' => $this->id));
+        $q = $this->xpdo->newQuery('tickets\Model\TicketsSection', array('id' => $this->id));
         $q->select('properties');
         $tstart = microtime(true);
         if ($q->prepare() && $q->stmt->execute()) {
@@ -611,20 +616,20 @@ class TicketsSection extends modResource
     public function updateAuthorsActions()
     {
         $ratings = $this->getProperties('ratings');
-        $table = $this->xpdo->getTableName('TicketAuthorAction');
+        $table = $this->xpdo->getTableName('tickets\Model\TicketAuthorAction');
         foreach ($ratings as $action => $rating) {
             $sql = "UPDATE {$table} SET `rating` = `multiplier` * {$rating} WHERE `section` = {$this->id} AND `action` = '{$action}';";
             $this->xpdo->exec($sql);
         }
 
-        $c = $this->xpdo->newQuery('TicketAuthorAction', array('section' => $this->id));
+        $c = $this->xpdo->newQuery('tickets\Model\TicketAuthorAction', array('section' => $this->id));
         $c->select('DISTINCT(owner)');
         $owners = array();
         if ($c->prepare() && $c->stmt->execute()) {
             $owners = $c->stmt->fetchAll(PDO::FETCH_COLUMN);
         }
 
-        $authors = $this->xpdo->getIterator('TicketAuthor', array('id:IN' => $owners));
+        $authors = $this->xpdo->getIterator('tickets\Model\TicketAuthor', array('id:IN' => $owners));
         /** @var TicketAuthor $author */
         foreach ($authors as $author) {
             $author->updateTotals();
@@ -642,5 +647,4 @@ class TicketsSection extends modResource
         }
         parent::clearCache($context);
     }
-
 }
