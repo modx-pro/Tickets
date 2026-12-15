@@ -1,13 +1,24 @@
 <?php
 
-require_once MODX_CORE_PATH . 'model/modx/modprocessor.class.php';
-require_once MODX_CORE_PATH . 'model/modx/processors/resource/update.class.php';
+namespace Tickets\Processors\Mgr\Section;
 
-class TicketsSectionUpdateProcessor extends modResourceUpdateProcessor
+
+class Update extends \MODX\Revolution\Processors\Resource\Update
 {
     /** @var TicketsSection $object */
     public $object;
-    public $classKey = 'TicketsSection';
+    public $classKey = 'tickets\Model\TicketsSection';
+
+    /**
+     * MODX 3 resolves derivative resource processors by class_key
+     * ({ClassKey}UpdateProcessor in the model namespace); pin the
+     * instance to this processor class instead.
+     */
+    public static function getInstance(\MODX\Revolution\modX $modx, $className, $properties = [])
+    {
+        return new static($modx, $properties);
+    }
+
 
 
     /**
@@ -23,7 +34,7 @@ class TicketsSectionUpdateProcessor extends modResourceUpdateProcessor
         if (!$this->modx->getCount($this->classKey, array(
                 'id' => $primaryKey,
                 'class_key' => $this->classKey,
-            )) && $res = $this->modx->getObject('modResource', array('id' => $primaryKey))
+            )) && $res = $this->modx->getObject('MODX\Revolution\modResource', array('id' => $primaryKey))
         ) {
             $res->set('class_key', $this->classKey);
             $res->save();

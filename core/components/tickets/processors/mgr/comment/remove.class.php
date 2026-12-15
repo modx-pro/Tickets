@@ -1,12 +1,14 @@
 <?php
 
-class TicketCommentRemoveProcessor extends modObjectRemoveProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class Remove extends \MODX\Revolution\Processors\Model\RemoveProcessor
 {
     /** @var TicketComment $object */
     public $object;
     public $checkRemovePermission = true;
     public $objectType = 'TicketComment';
-    public $classKey = 'TicketComment';
+    public $classKey = 'tickets\Model\TicketComment';
     public $languageTopics = array('tickets');
     public $beforeRemoveEvent = 'OnBeforeCommentRemove';
     public $afterRemoveEvent = 'OnCommentRemove';
@@ -34,7 +36,7 @@ class TicketCommentRemoveProcessor extends modObjectRemoveProcessor
     public function beforeRemove()
     {
         $this->getChildren($this->object);
-        $children = $this->modx->getIterator('TicketComment', array('id:IN' => $this->children));
+        $children = $this->modx->getIterator('tickets\Model\TicketComment', array('id:IN' => $this->children));
         /** @var TicketComment $child */
         foreach ($children as $child) {
             $child->remove();
@@ -47,7 +49,7 @@ class TicketCommentRemoveProcessor extends modObjectRemoveProcessor
     /**
      * @param TicketComment $parent
      */
-    protected function getChildren(TicketComment $parent)
+    protected function getChildren(\tickets\Model\TicketComment $parent)
     {
         $children = $parent->getMany('Children');
         if (count($children) > 0) {
@@ -89,4 +91,3 @@ class TicketCommentRemoveProcessor extends modObjectRemoveProcessor
 
 }
 
-return 'TicketCommentRemoveProcessor';

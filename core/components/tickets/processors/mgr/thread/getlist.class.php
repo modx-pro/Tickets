@@ -1,9 +1,11 @@
 <?php
 
-class TicketThreadsGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Mgr\Thread;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
     public $objectType = 'TicketThread';
-    public $classKey = 'TicketThread';
+    public $classKey = 'tickets\Model\TicketThread';
     public $permission = 'thread_close';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'createdon';
@@ -15,15 +17,15 @@ class TicketThreadsGetListProcessor extends modObjectGetListProcessor
      *
      * @return xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
-        $c->leftJoin('Ticket', 'Ticket');
-        $c->select($this->modx->getSelectColumns('TicketThread', 'TicketThread'));
+        $c->leftJoin('tickets\Model\Ticket', 'Ticket');
+        $c->select($this->modx->getSelectColumns('tickets\Model\TicketThread', 'TicketThread'));
         $c->select(array(
             'Ticket.pagetitle',
         ));
         if (!$this->getProperty('combo')) {
-            $c->leftJoin('TicketComment', 'Comments');
+            $c->leftJoin('tickets\Model\TicketComment', 'Comments');
             $c->select(array(
                 'comments' => 'COUNT(Comments.id)',
             ));
@@ -55,7 +57,7 @@ class TicketThreadsGetListProcessor extends modObjectGetListProcessor
      *
      * @return array
      */
-    public function prepareRow(xPDOObject $object)
+    public function prepareRow(\xPDO\Om\xPDOObject $object)
     {
         if ($this->getProperty('combo')) {
             return $object->get(array(
@@ -149,4 +151,3 @@ class TicketThreadsGetListProcessor extends modObjectGetListProcessor
 
 }
 
-return 'TicketThreadsGetListProcessor';

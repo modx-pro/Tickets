@@ -1,9 +1,11 @@
 <?php
 
-class TicketUnsubscribeRemoveProcessor extends modProcessor
+namespace Tickets\Processors\Mgr\Subscribe;
+
+class Unsubscribe extends \MODX\Revolution\Processors\Processor
 {
     public $object;
-    public $classKey = 'TicketsSection';
+    public $classKey = 'tickets\Model\TicketsSection';
     public $languageTopics = array('tickets');
     public $permission = 'section_unsubscribe';
 
@@ -26,9 +28,11 @@ class TicketUnsubscribeRemoveProcessor extends modProcessor
     public function process()
     {
         $parents = $this->getProperty('parents');
-        if ($section = $this->modx->getObject('TicketsSection', $parents, false)) {
-            $properties = $section->get('properties');
+        $section = $this->modx->getObject('tickets\Model\TicketsSection', $parents, false);
+        if (!$section) {
+            return $this->failure($this->modx->lexicon('ticket_err_nf'));
         }
+        $properties = $section->get('properties');
 
         $arrUnsubscribe = $this->getProperty('ids');
         if (!empty($properties['subscribers'])) {
@@ -43,7 +47,7 @@ class TicketUnsubscribeRemoveProcessor extends modProcessor
         $section->set('properties', $properties);
         $section->save();
 
-        return true;
+        return $this->success();
     }
 
     public function logManagerAction($k,$parents) {
@@ -52,4 +56,3 @@ class TicketUnsubscribeRemoveProcessor extends modProcessor
 
 }
 
-return 'TicketUnsubscribeRemoveProcessor';

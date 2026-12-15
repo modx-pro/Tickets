@@ -1,9 +1,11 @@
 <?php
 
-class TicketThreadGetProcessor extends modObjectGetProcessor
+namespace Tickets\Processors\Mgr\Thread;
+
+class Get extends \MODX\Revolution\Processors\Model\GetProcessor
 {
     public $objectType = 'TicketThread';
-    public $classKey = 'TicketThread';
+    public $classKey = 'tickets\Model\TicketThread';
     public $permission = 'comment_save';
     public $languageTopics = array('tickets:default');
     /** @var TicketThread */
@@ -56,4 +58,3 @@ class TicketThreadGetProcessor extends modObjectGetProcessor
     }
 }
 
-return 'TicketThreadGetProcessor';

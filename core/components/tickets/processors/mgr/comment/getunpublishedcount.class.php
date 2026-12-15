@@ -1,13 +1,15 @@
 <?php
 
-class TicketCommentsGetUnpublishedCountProcessor extends modProcessor
+namespace Tickets\Processors\Mgr\Comment;
+
+class GetUnpublishedCount extends \MODX\Revolution\Processors\Processor
 {
     public $permission = 'comment_save';
     public $languageTopics = array('tickets:default');
 
     public function process()
     {
-        $c = $this->modx->newQuery('TicketComment');
+        $c = $this->modx->newQuery('tickets\Model\TicketComment');
         $c->where(array(
             'published' => 0,
             'deleted' => 0,
@@ -18,14 +20,13 @@ class TicketCommentsGetUnpublishedCountProcessor extends modProcessor
             }
             $parents = array_filter(array_map('intval', $parents));
             if (!empty($parents)) {
-                $c->leftJoin('TicketThread', 'Thread');
+                $c->leftJoin('tickets\Model\TicketThread', 'Thread');
                 $c->where(array('Thread.resource:IN' => $parents));
             }
         }
-        $count = $this->modx->getCount('TicketComment', $c);
+        $count = $this->modx->getCount('tickets\Model\TicketComment', $c);
 
         return $this->success('', array('count' => (int)$count));
     }
 }
 
-return 'TicketCommentsGetUnpublishedCountProcessor';

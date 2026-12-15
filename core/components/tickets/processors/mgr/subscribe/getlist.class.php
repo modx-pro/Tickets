@@ -1,9 +1,11 @@
 <?php
 
-class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Mgr\Subscribe;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
     public $objectType = 'modUser';
-    public $classKey = 'modUser';
+    public $classKey = 'MODX\Revolution\modUser';
     public $permission = 'section_unsubscribe';
     public $languageTopics = array('tickets:default');
     public $defaultSortField = 'modUser.id';
@@ -12,7 +14,7 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
 
     public function beforeQuery() {
         $target = intval($this->getProperty('parents'));
-        if ($section = $this->modx->getObject('TicketsSection', $target, false)) {
+        if ($section = $this->modx->getObject('tickets\Model\TicketsSection', $target, false)) {
             $properties = $section->get('properties');
         }
 
@@ -22,8 +24,8 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
         return true;
     }
 
-    public function prepareQueryBeforeCount(xPDOQuery $c) {
-        $c->leftJoin('modUserProfile','Profile');
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c) {
+        $c->leftJoin('MODX\Revolution\modUserProfile','Profile');
         if (empty($this->subscribers)) {
             $c->where(array(
                 'modUser.id' => 0
@@ -50,9 +52,9 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
         return $c;
     }
 
-    public function prepareQueryAfterCount(xPDOQuery $c) {
-        $c->select($this->modx->getSelectColumns('modUser','modUser'));
-        $c->select($this->modx->getSelectColumns('modUserProfile','Profile','',array('fullname','email')));
+    public function prepareQueryAfterCount(\xPDO\Om\xPDOQuery $c) {
+        $c->select($this->modx->getSelectColumns('MODX\Revolution\modUser','modUser'));
+        $c->select($this->modx->getSelectColumns('MODX\Revolution\modUserProfile','Profile','',array('fullname','email')));
 
         return $c;
     }
@@ -75,7 +77,8 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
         $c = $this->prepareQueryAfterCount($c);
 
         $sortClassKey = $this->getSortClassKey();
-        $sortKey = $this->modx->getSelectColumns($sortClassKey,$this->getProperty('sortAlias',$sortClassKey),'',array($this->getProperty('sort')));
+        // Alias must be the short name, not the FQCN classKey.
+        $sortKey = $this->modx->getSelectColumns($sortClassKey,$this->getProperty('sortAlias','modUser'),'',array($this->getProperty('sort')));
         if (empty($sortKey)) $sortKey = $this->getProperty('sort');
         $c->sortby($sortKey,$this->getProperty('dir'));
         if ($limit > 0) {
@@ -91,7 +94,7 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
      *
      * @return array
      */
-    public function prepareRow(xPDOObject $object)
+    public function prepareRow(\xPDO\Om\xPDOObject $object)
     {
         $array = parent::prepareRow($object);
 
@@ -112,4 +115,3 @@ class TicketSubscribesGetListProcessor extends modObjectGetListProcessor
     }
 }
 
-return 'TicketSubscribesGetListProcessor';

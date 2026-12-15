@@ -1,8 +1,9 @@
 <?php
 
-require_once MODX_CORE_PATH . 'model/modx/processors/resource/publish.class.php';
+namespace Tickets\Processors\Mgr\Ticket;
 
-class TicketPublishProcessor extends modResourcePublishProcessor
+
+class Publish extends \MODX\Revolution\Processors\Resource\Publish
 {
     public $permission = 'ticket_publish';
 
@@ -17,7 +18,7 @@ class TicketPublishProcessor extends modResourcePublishProcessor
     protected function sendTicketMails()
     {
         /** @var Tickets $Tickets */
-        if ($Tickets = $this->modx->getService('Tickets')) {
+        if ($Tickets = $this->modx->getService('tickets')) {
             $Tickets->config['tplTicketEmailBcc'] = 'tpl.Tickets.ticket.email.bcc';
             $Tickets->config['tplTicketEmailSubscription'] = 'tpl.Tickets.ticket.email.subscription';
             $Tickets->config['tplAuthorEmailSubscription'] = 'tpl.Tickets.author.email.subscription';
@@ -26,4 +27,3 @@ class TicketPublishProcessor extends modResourcePublishProcessor
     }
 }
 
-return 'TicketPublishProcessor';

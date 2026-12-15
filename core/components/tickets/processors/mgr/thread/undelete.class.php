@@ -1,10 +1,12 @@
 <?php
 
-class TicketThreadUndeleteProcessor extends modObjectUpdateProcessor
+namespace Tickets\Processors\Mgr\Thread;
+
+class Undelete extends \MODX\Revolution\Processors\Model\UpdateProcessor
 {
     /** @var TicketThread $object */
     public $object;
-    public $classKey = 'TicketThread';
+    public $classKey = 'tickets\Model\TicketThread';
     public $objectType = 'TicketThread';
     public $languageTopics = array('tickets:default');
     public $beforeSaveEvent = 'OnBeforeTicketThreadUndelete';
@@ -43,8 +45,7 @@ class TicketThreadUndeleteProcessor extends modObjectUpdateProcessor
      */
     public function afterSave()
     {
-        if ($Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/')) {
+        if ($Tickets = $this->modx->getService('tickets')) {
             $Tickets->bumpLatestCacheVersion();
         }
 
@@ -63,4 +64,3 @@ class TicketThreadUndeleteProcessor extends modObjectUpdateProcessor
 
 }
 
-return 'TicketThreadUndeleteProcessor';

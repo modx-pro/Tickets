@@ -1,11 +1,11 @@
 <?php
 
-require_once MODX_CORE_PATH . 'model/modx/processors/resource/delete.class.php';
+namespace Tickets\Processors\Mgr\Ticket;
 
-class TicketDeleteProcessor extends modResourceDeleteProcessor
+
+class Delete extends \MODX\Revolution\Processors\Resource\Delete
 {
     public $permission = 'ticket_delete';
 
 }
 
-return 'TicketDeleteProcessor';

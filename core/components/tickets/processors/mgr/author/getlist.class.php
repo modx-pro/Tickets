@@ -1,8 +1,10 @@
 <?php
 
-class TicketAuthorGetListProcessor extends modObjectGetListProcessor
+namespace Tickets\Processors\Mgr\Author;
+
+class GetList extends \MODX\Revolution\Processors\Model\GetListProcessor
 {
-    public $classKey = 'TicketAuthor';
+    public $classKey = 'tickets\Model\TicketAuthor';
     public $permission = 'ticket_save';
     public $defaultSortField = 'rating';
     public $defaultSortDirection = 'DESC';
@@ -29,11 +31,11 @@ class TicketAuthorGetListProcessor extends modObjectGetListProcessor
      *
      * @return xPDOQuery
      */
-    public function prepareQueryBeforeCount(xPDOQuery $c)
+    public function prepareQueryBeforeCount(\xPDO\Om\xPDOQuery $c)
     {
-        $c->innerJoin('modUser', 'User');
-        $c->innerJoin('modUserProfile', 'UserProfile');
-        $c->select($this->modx->getSelectColumns($this->classKey, $this->classKey));
+        $c->innerJoin('MODX\Revolution\modUser', 'User');
+        $c->innerJoin('MODX\Revolution\modUserProfile', 'UserProfile');
+        $c->select($this->modx->getSelectColumns($this->classKey, 'TicketAuthor'));
         $c->select(array(
             'username' => 'User.username',
             'fullname' => 'UserProfile.fullname',
@@ -57,7 +59,7 @@ class TicketAuthorGetListProcessor extends modObjectGetListProcessor
      *
      * @return array
      */
-    public function prepareRow(xPDOObject $object)
+    public function prepareRow(\xPDO\Om\xPDOObject $object)
     {
         $array = parent::prepareRow($object);
 
@@ -71,4 +73,3 @@ class TicketAuthorGetListProcessor extends modObjectGetListProcessor
 
 }
 
-return 'TicketAuthorGetListProcessor';

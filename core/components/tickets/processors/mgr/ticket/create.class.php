@@ -1,21 +1,45 @@
 <?php
 
-/** @noinspection PhpIncludeInspection */
-require_once MODX_CORE_PATH . 'model/modx/modprocessor.class.php';
-/** @noinspection PhpIncludeInspection */
-require_once MODX_CORE_PATH . 'model/modx/processors/resource/create.class.php';
+namespace Tickets\Processors\Mgr\Ticket;
 
-class TicketCreateProcessor extends modResourceCreateProcessor
+
+class Create extends \MODX\Revolution\Processors\Resource\Create
 {
     /** @var Ticket $object */
     public $object;
-    public $classKey = 'Ticket';
+    public $classKey = 'tickets\Model\Ticket';
     public $permission = 'ticket_save';
     public $languageTopics = array('access', 'resource', 'tickets:default');
     /** @var TicketsSection $parentResource */
     public $parentResource;
     private $_published = null;
     private $_sendEmails = false;
+
+    /**
+     * MODX 3 resolves derivative resource processors by class_key
+     * ({ClassKey}CreateProcessor in the model namespace); pin the
+     * instance to this processor class instead.
+     */
+    public static function getInstance(\MODX\Revolution\modX $modx, $className, $properties = []): \MODX\Revolution\Processors\Model\CreateProcessor
+    {
+        return new static($modx, $properties);
+    }
+
+
+
+    /**
+     * MODX 3 Resource\Create builds the object from the class_key
+     * request property (default modDocument); pin ours so mgr
+     * forms that omit it still create a Ticket.
+     *
+     * @return bool|string
+     */
+    public function initialize()
+    {
+        $this->setDefaultProperties(array('class_key' => 'tickets\\Model\\Ticket'));
+
+        return parent::initialize();
+    }
 
 
     /**
@@ -117,7 +141,7 @@ class TicketCreateProcessor extends modResourceCreateProcessor
         }
         // Set properties
         $this->setProperties(array(
-            'class_key' => 'Ticket',
+            'class_key' => 'tickets\Model\Ticket',
             'published' => $published,
             'createdby' => $createdby,
             'createdon' => $createdon,
@@ -165,9 +189,9 @@ class TicketCreateProcessor extends modResourceCreateProcessor
             if (!empty($sections) && !in_array($parentId, $sections)) {
                 return $this->modx->lexicon('ticket_err_wrong_parent');
             }
-            $this->parentResource = $this->modx->getObject('TicketsSection', $parentId);
+            $this->parentResource = $this->modx->getObject('tickets\Model\TicketsSection', $parentId);
             if ($this->parentResource) {
-                if ($this->parentResource->get('class_key') != 'TicketsSection') {
+                if ($this->parentResource->get('class_key') != 'tickets\Model\TicketsSection') {
                     return $this->modx->lexicon('ticket_err_wrong_parent');
                 } elseif (!$this->parentResource->checkPolicy(array('section_add_children' => true))) {
                     return $this->modx->lexicon('ticket_err_wrong_parent');
@@ -190,10 +214,10 @@ class TicketCreateProcessor extends modResourceCreateProcessor
     {
         /** @var TicketsSection $section */
         if ($this->getProperty('published')) {
-            if ($section = $this->modx->getObject('TicketsSection', $this->object->get('parent'))) {
+            if ($section = $this->modx->getObject('tickets\Model\TicketsSection', $this->object->get('parent'))) {
                 $ratings = $section->getProperties('ratings');
                 if (isset($ratings['min_ticket_create']) && $ratings['min_ticket_create'] !== '') {
-                    if ($profile = $this->modx->getObject('TicketAuthor', $this->object->get('createdby'))) {
+                    if ($profile = $this->modx->getObject('tickets\Model\TicketAuthor', $this->object->get('createdby'))) {
                         $min = (float)$ratings['min_ticket_create'];
                         $rating = $profile->get('rating');
                         if ($rating < $min) {
@@ -246,7 +270,7 @@ class TicketCreateProcessor extends modResourceCreateProcessor
     protected function sendTicketMails()
     {
         /** @var Tickets $Tickets */
-        if ($Tickets = $this->modx->getService('Tickets')) {
+        if ($Tickets = $this->modx->getService('tickets')) {
             $Tickets->config['tplTicketEmailBcc'] = 'tpl.Tickets.ticket.email.bcc';
             $Tickets->config['tplTicketEmailSubscription'] = 'tpl.Tickets.ticket.email.subscription';
             $Tickets->sendTicketMails($this->object->toArray());
@@ -321,11 +345,11 @@ class TicketCreateProcessor extends modResourceCreateProcessor
      */
     public function processFiles()
     {
-        $q = $this->modx->newQuery('TicketFile');
-        $q->where(array('class' => 'Ticket'));
+        $q = $this->modx->newQuery('tickets\Model\TicketFile');
+        $q->where(array('class' => 'tickets\Model\Ticket'));
         $q->andCondition(array('parent' => 0, 'createdby' => $this->modx->user->id), null, 1);
         $q->sortby('createdon', 'ASC');
-        $collection = $this->modx->getIterator('TicketFile', $q);
+        $collection = $this->modx->getIterator('tickets\Model\TicketFile', $q);
 
         $replace = array();
         $count = 0;
