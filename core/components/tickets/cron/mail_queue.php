@@ -18,7 +18,7 @@ if ($modx->loadClass('TicketQueue')) {
 
     /** @var TicketQueue $letter */
     foreach ($queue as $letter) {
-        if ($letter->Send()) {
+        if ($letter->Send() === true) {
             $letter->remove();
         }
     }

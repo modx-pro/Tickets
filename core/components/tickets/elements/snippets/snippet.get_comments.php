@@ -90,8 +90,9 @@ if (!empty($user)) {
         }
     }
     if (!empty($user_id) && !empty($user_username)) {
-        $where[] = '(`User`.`id` IN (' . implode(',', $user_id) . ') OR `User`.`username` IN (\'' . implode('\',\'',
-                $user_username) . '\'))';
+        // Parameterized OR group instead of interpolating usernames
+        // into a raw SQL fragment (#238).
+        $where[] = array('User.id:IN' => $user_id, 'OR:User.username:IN' => $user_username);
     } elseif (!empty($user_id)) {
         $where['User.id:IN'] = $user_id;
     } elseif (!empty($user_username)) {
@@ -210,8 +211,6 @@ if (!empty($rows)) {
     }
 }
 $pdoFetch->addTime('Returning processed chunks');
-$output = implode($outputSeparator, $output);
-
 $log = '';
 if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
     $log .= '<pre class="getCommentsLog">' . print_r($pdoFetch->getTime(), 1) . '</pre>';
@@ -219,9 +218,9 @@ if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
 
 // Return output
 if (!empty($toSeparatePlaceholders)) {
-    $output['log'] = $log;
-    $modx->setPlaceholders($output, $toSeparatePlaceholders);
+    $modx->setPlaceholders(array('output' => implode($outputSeparator, $output), 'log' => $log), $toSeparatePlaceholders);
 } else {
+    $output = implode($outputSeparator, $output);
     $output .= $log;
 
     if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($output))) {

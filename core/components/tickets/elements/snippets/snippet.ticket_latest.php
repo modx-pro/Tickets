@@ -30,7 +30,7 @@ if (empty($action)) {
     $action = 'comments';
 }
 $action = strtolower($action);
-if ($action == 'tickets' && $scriptProperties['tpl'] == 'tpl.Tickets.comment.latest') {
+if ($action == 'tickets' && ($scriptProperties['tpl'] ?? 'tpl.Tickets.comment.latest') == 'tpl.Tickets.comment.latest') {
     $scriptProperties['tpl'] = 'tpl.Tickets.ticket.latest';
 }
 $where = $action == 'tickets'
@@ -60,8 +60,9 @@ if (!empty($user)) {
         }
     }
     if (!empty($user_id) && !empty($user_username)) {
-        $where[] = '(`User`.`id` IN (' . implode(',', $user_id)
-            . ') OR `User`.`username` IN (\'' . implode('\',\'', $user_username) . '\'))';
+        // Parameterized OR group instead of interpolating usernames
+        // into a raw SQL fragment (#238).
+        $where[] = array('User.id:IN' => $user_id, 'OR:User.username:IN' => $user_username);
     } else {
         if (!empty($user_id)) {
             $where['User.id:IN'] = $user_id;

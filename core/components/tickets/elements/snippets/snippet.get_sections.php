@@ -85,8 +85,6 @@ $pdoFetch->addTime('Returning processed chunks');
 if (empty($outputSeparator)) {
     $outputSeparator = "\n";
 }
-$output = implode($outputSeparator, $output);
-
 $log = '';
 if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
     $log .= '<pre class="getSectionsLog">' . print_r($pdoFetch->getTime(), 1) . '</pre>';
@@ -94,9 +92,9 @@ if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
 
 // Return output
 if (!empty($toSeparatePlaceholders)) {
-    $output['log'] = $log;
-    $modx->setPlaceholders($output, $toSeparatePlaceholders);
+    $modx->setPlaceholders(array('output' => implode($outputSeparator, $output), 'log' => $log), $toSeparatePlaceholders);
 } else {
+    $output = implode($outputSeparator, $output);
     $output .= $log;
 
     if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($output))) {

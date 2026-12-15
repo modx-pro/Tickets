@@ -240,7 +240,7 @@ class Tickets
             if (!empty($this->config[$is_redir])) {
                 $url = $this->modx->makeUrl((int)$this->config[$is_redir], '', '', 'full');
             } else {
-                $url = $_SERVER['HTTP_REFERER'];
+                $url = $_SERVER['HTTP_REFERER'] ?? '';
                 if (!preg_match('/\b' . $id . '\b/', $url)) {
                     $url .= strpos($url, '?') !== false
                         ? '&tid=' . $id
@@ -394,7 +394,7 @@ class Tickets
                 if (!empty($this->config['redirectUnpublished'])) {
                     $url = $this->modx->makeUrl((int)$this->config['redirectUnpublished'], '', '', 'full');
                 } else {
-                    $url = $_SERVER['HTTP_REFERER'];
+                    $url = $_SERVER['HTTP_REFERER'] ?? '';
                     if (!preg_match('/\b' . $id . '\b/', $url)) {
                         $url .= strpos($url, '?') !== false
                             ? '&tid=' . $id
@@ -1659,15 +1659,21 @@ class Tickets
     {
         $key = 'Tickets_User';
 
+        $resource = (int)$resource;
         if (!$this->authenticated) {
             if (!$this->modx->getOption('tickets.count_guests', false)) {
                 return;
             }
-            $guest_key = $_SESSION[$key];
+            $guest_key = $_SESSION[$key] ?? '';
         } else {
             if (!empty($_SESSION[$key])) {
-                $table = $this->modx->getTableName('TicketView');
-                $this->modx->exec("DELETE FROM {$table} WHERE `uid` = 0 AND `guest_key` = '{$_SESSION[$key]}' AND `parent` = {$resource};");
+                // Bound criteria instead of string interpolation: the
+                // session value originates from a cookie (#237).
+                $this->modx->removeCollection('TicketView', array(
+                    'uid' => 0,
+                    'guest_key' => $_SESSION[$key],
+                    'parent' => $resource,
+                ));
             }
             $guest_key = '';
         }

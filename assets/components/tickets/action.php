@@ -62,19 +62,19 @@ switch ($action) {
         $response = $Tickets->saveComment($_POST);
         break;
     case 'comment/get':
-        $response = $Tickets->getComment((int)$_POST['id']);
+        $response = $Tickets->getComment((int)($_POST['id'] ?? 0));
         break;
     case 'comment/getlist':
-        $response = $Tickets->getNewComments($_POST['thread']);
+        $response = $Tickets->getNewComments($_POST['thread'] ?? '');
         break;
     case 'comment/subscribe':
-        $response = $Tickets->subscribeThread($_POST['thread']);
+        $response = $Tickets->subscribeThread($_POST['thread'] ?? '');
         break;
     case 'comment/vote':
-        $response = $Tickets->voteComment((int)$_POST['id'], (int)$_POST['value']);
+        $response = $Tickets->voteComment((int)($_POST['id'] ?? 0), (int)($_POST['value'] ?? 0));
         break;
     case 'comment/star':
-        $response = $Tickets->starComment((int)$_POST['id']);
+        $response = $Tickets->starComment((int)($_POST['id'] ?? 0));
         break;
     case 'comment/file/upload':
         $response = $Tickets->fileUploadComment($_POST, 'TicketComment');
@@ -90,36 +90,36 @@ switch ($action) {
         $response = $Tickets->previewTicket($_POST);
         break;
     case 'ticket/vote':
-        $response = $Tickets->voteTicket((int)$_POST['id'], (int)$_POST['value']);
+        $response = $Tickets->voteTicket((int)($_POST['id'] ?? 0), (int)($_POST['value'] ?? 0));
         break;
     case 'ticket/star':
-        $response = $Tickets->starTicket((int)$_POST['id']);
+        $response = $Tickets->starTicket((int)($_POST['id'] ?? 0));
         break;
     case 'ticket/delete':
-        $response = $Tickets->deleteTicket(['id'=>(int)$_POST['tid']]);
+        $response = $Tickets->deleteTicket(['id'=>(int)($_POST['tid'] ?? 0)]);
         break;
     case 'ticket/undelete':
-        $response = $Tickets->deleteTicket(['id'=>(int)$_POST['tid']], true);
+        $response = $Tickets->deleteTicket(['id'=>(int)($_POST['tid'] ?? 0)], true);
         break;
 
     case 'section/subscribe':
-        $response = $Tickets->subscribeSection((int)$_POST['section']);
+        $response = $Tickets->subscribeSection((int)($_POST['section'] ?? 0));
         break;
     case 'author/subscribe':
-        $response = $Tickets->subscribeAuthor((int)$_POST['author']);
+        $response = $Tickets->subscribeAuthor((int)($_POST['author'] ?? 0));
         break;
 
     case 'ticket/file/upload':
         $response = $Tickets->fileUpload($_POST, 'Ticket');
         break;
     case 'ticket/file/delete':
-        $response = $Tickets->fileDelete((int)$_POST['id']);
+        $response = $Tickets->fileDelete((int)($_POST['id'] ?? 0));
         break;
     case 'ticket/file/desc':
-        $response = $Tickets->fileDesc((int)$_POST['id'], isset($_POST['desc']) ? $_POST['desc'] : '');
+        $response = $Tickets->fileDesc((int)($_POST['id'] ?? 0), isset($_POST['desc']) ? $_POST['desc'] : '');
         break;
     case 'ticket/file/sort':
-        $response = $Tickets->fileSort($_POST['rank']);
+        $response = $Tickets->fileSort($_POST['rank'] ?? '');
         break;
     default:
         $message = $_REQUEST['action'] != $action
