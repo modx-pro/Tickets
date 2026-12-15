@@ -17,10 +17,14 @@ class TicketCommentGetProcessor extends modObjectGetProcessor
             return $result;
         }
 
-        // Only the author (or a moderator) may fetch a comment through
-        // the processor directly; Tickets::getComment() applies the
-        // same rules on top. Deleted comments are moderator-only.
-        $moderator = $this->modx->hasPermission('comment_publish');
+        // Only the author (or a manager-session moderator) may fetch
+        // a comment through the processor directly; Tickets::getComment()
+        // applies the same rules on top. Deleted comments are
+        // moderator-only. Note: comment_publish is NOT a moderator
+        // marker here — it ships in the default member policies.
+        $moderator = (bool)$this->modx->user->get('sudo')
+            || $this->modx->user->isMember('Administrator')
+            || $this->modx->user->hasSessionContext('mgr');
         if ($this->object->get('deleted') && !$moderator) {
             return $this->modx->lexicon('access_denied');
         }

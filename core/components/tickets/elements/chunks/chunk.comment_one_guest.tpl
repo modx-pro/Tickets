@@ -5,7 +5,7 @@
                 <div class="ticket-comment-dot"></div>
             </div>
             <img src="[[+avatar]]" class="ticket-avatar" alt=""/>
-            <span class="ticket-comment-author">[[+fullname]]</span>
+            <span class="ticket-comment-author">[[+fullname:htmlent]]</span>
             <span class="ticket-comment-createdon">[[+date_ago]]</span>
             <span class="ticket-comment-link"><a href="[[+url]]#comment-[[+id]]">#</a></span>
 

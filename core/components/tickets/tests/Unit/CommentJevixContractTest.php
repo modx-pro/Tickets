@@ -218,12 +218,19 @@ class CommentJevixContractTest extends TestCase
         $this->assertSame(0, $processor->object->saveCalls);
     }
 
-    public function testPublishedForcedOffWithoutAutoPublishOrPublishPermission(): void
+    public function testPublishedForcedOffWithoutAutoPublishEvenWithPublishPermission(): void
     {
-        $this->modx->permissionList = array('comment_save'); // no comment_publish
+        // The #233 repro: an authenticated member of the shipped
+        // default policies (which include comment_publish=true)
+        // posts directly via the web processor with published=1
+        // while the site has autoPublish off. Publication must be
+        // decided by server config only.
+        $this->modx->user->id = 5;
+        $this->modx->user->authenticated = true;
+        $this->modx->permissionList = array('comment_save', 'comment_publish');
         $this->tickets = new CommentTestTickets($this->modx, array(
             'allowGuest' => true,
-            'autoPublishGuest' => false,
+            'autoPublish' => false,
         ));
         $this->modx->service = $this->tickets;
         $this->processorProperties['published'] = 1;
@@ -232,6 +239,44 @@ class CommentJevixContractTest extends TestCase
 
         $this->assertTrue($processor->process());
         $this->assertFalse($processor->object->savedValues['published']);
+    }
+
+    public function testEmailValidatedDespiteTamperedRequiredFields(): void
+    {
+        $this->processorProperties['requiredFields'] = '';
+        $this->processorProperties['email'] = 'not-an-email';
+
+        $processor = $this->makeProcessor('TicketCommentCreateProcessor');
+        $processor->process();
+
+        $this->assertArrayHasKey('email', $processor->fieldErrors);
+    }
+
+    public function testGuestEditRejectedAfterEditWindowExpires(): void
+    {
+        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+        $processor->object->values['createdon'] = date('Y-m-d H:i:s', time() - 7200);
+
+        $this->assertSame('ticket_comment_err_no_time', $processor->process());
+        $this->assertSame(0, $processor->object->saveCalls);
+    }
+
+    public function testGuestEditRejectedWhenCommentHasReplies(): void
+    {
+        $this->modx->stubCounts = array('TicketComment' => 1);
+
+        $processor = $this->makeProcessor('TicketCommentUpdateProcessor');
+
+        $this->assertSame('ticket_comment_err_has_replies', $processor->process());
+        $this->assertSame(0, $processor->object->saveCalls);
+    }
+
+    public function testTicketsJevixReturnsFalseWithoutSnippet(): void
+    {
+        $this->modx->jevixInstalled = false;
+        $service = new \Tickets($this->modx);
+
+        $this->assertFalse($service->Jevix('some text'));
     }
 
     public function testGuestEditRequiresSessionOwnership(): void

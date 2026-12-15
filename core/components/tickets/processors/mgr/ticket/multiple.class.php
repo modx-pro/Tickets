@@ -2,7 +2,6 @@
 
 class TicketMultipleProcessor extends modProcessor
 {
-    public $permission = 'ticket_save';
 
 
     /**

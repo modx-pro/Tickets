@@ -3,7 +3,7 @@
 class TicketsSectionGetCatsProcessor extends modObjectGetListProcessor
 {
     public $classKey = 'TicketsSection';
-    public $permission = 'save_document';
+    public $permission = 'ticket_save';
     public $defaultSortField = 'pagetitle';
     public $defaultSortDirection = 'ASC';
     public $checkListPermission = true;

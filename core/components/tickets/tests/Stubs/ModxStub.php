@@ -16,6 +16,7 @@ class modX
 
     public $context;
     public $error;
+    public $lexicon;
     public $user;
     public $jevixInstalled = true;
     public $logs = array();
@@ -26,7 +27,19 @@ class modX
 
     public function __construct()
     {
-        $this->context = (object)array('key' => 'web');
+        $this->context = new class {
+            public $key = 'web';
+
+            public function get($k)
+            {
+                return $k === 'key' ? 'web' : null;
+            }
+        };
+        $this->lexicon = new class {
+            public function load()
+            {
+            }
+        };
         $this->error = new class {
             public function reset()
             {
@@ -69,8 +82,19 @@ class modX
         return $this->service;
     }
 
+    /** @var array<string, int> per-class getCount overrides for tests */
+    public $stubCounts = array();
+
+    public function addPackage($name, $path = '')
+    {
+    }
+
     public function getCount($class, $criteria = null)
     {
+        if (array_key_exists($class, $this->stubCounts)) {
+            return $this->stubCounts[$class];
+        }
+
         return $class === 'TicketThread' ? 1 : 0;
     }
 
@@ -134,9 +158,11 @@ class modObjectCreateProcessor
     public $modx;
     public $object;
     public $properties = array();
+    public $fieldErrors = array();
 
     public function addFieldError($field, $message)
     {
+        $this->fieldErrors[$field] = $message;
     }
 
     public function beforeSet()

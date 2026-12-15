@@ -37,14 +37,46 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
 
 
     /**
+     * Server-side Tickets configuration value: the already initialized
+     * service config first (action.php/snippet flow), then the thread
+     * properties persisted by the snippet on render. Request
+     * properties are never consulted for these keys.
+     *
+     * @param string $key
+     * @param mixed $default
+     *
+     * @return mixed
+     */
+    private function ticketsConfigValue($key, $default = null)
+    {
+        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
+            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
+        if ($Tickets instanceof Tickets && array_key_exists($key, $Tickets->config)
+            && $Tickets->config[$key] !== '' && $Tickets->config[$key] !== null
+        ) {
+            return $Tickets->config[$key];
+        }
+        $threadName = $this->getProperty('thread');
+        if ($threadName) {
+            $thread = $this->modx->getObject('TicketThread', array('name' => $threadName));
+            if ($thread && method_exists($thread, 'getProperties')) {
+                $properties = $thread->getProperties();
+                if (is_array($properties) && array_key_exists($key, $properties)) {
+                    return $properties[$key];
+                }
+            }
+        }
+
+        return $default;
+    }
+
+
+    /**
      * @return bool
      */
     private function configAllowsGuest()
     {
-        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-
-        return $Tickets instanceof Tickets && !empty($Tickets->config['allowGuest']);
+        return !empty($this->ticketsConfigValue('allowGuest'));
     }
 
 
@@ -66,8 +98,8 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
             }
         }
 
-        // Required fields
-        $requiredFields = array_map('trim', explode(',', $this->getProperty('requiredFields', 'name,email')));
+        // Required fields from server-side config, never from the request
+        $requiredFields = array_map('trim', explode(',', (string)$this->ticketsConfigValue('requiredFields', 'name,email')));
         foreach ($requiredFields as $field) {
             $value = $this->modx->stripTags(trim($this->getProperty($field)));
             if (empty($value)) {
@@ -81,6 +113,13 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
                 }
                 $this->setProperty($field, $value);
             }
+        }
+        // Email is validated unconditionally when present, even if a
+        // tampered requiredFields list tried to skip it above.
+        $email = trim((string)$this->getProperty('email'));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $this->setProperty('email', '');
+            $this->addFieldError('email', $this->modx->lexicon('ticket_comment_err_email'));
         }
         if (!$text = trim($this->getProperty('text'))) {
             return $this->modx->lexicon('ticket_comment_err_empty');
@@ -112,20 +151,17 @@ class TicketCommentCreateProcessor extends modObjectCreateProcessor
             $date = $customDate;
         }
 
-        // Publication is decided server-side (autoPublish config of
-        // the initialized Tickets service, or the comment_publish
-        // permission for moderators). A direct connector call must
-        // not bypass moderation with published=1.
-        /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('tickets', 'Tickets', $this->modx->getOption('tickets.core_path', null,
-            $this->modx->getOption('core_path') . 'components/tickets/') . 'model/tickets/');
-        $autoPublish = $Tickets instanceof Tickets
-            ? !empty($this->guest ? $Tickets->config['autoPublishGuest'] : $Tickets->config['autoPublish'])
-            : false;
-        $published = ($autoPublish || $this->modx->hasPermission('comment_publish'))
-            ? (bool)$this->getProperty('published', true)
-            : false;
-        $this->setProperty('published', $published);
+        // Publication is decided solely by server-side autoPublish
+        // config. The request value is never honored, and neither is
+        // the comment_publish permission: it ships in the default
+        // member policies, so consulting it here would let every
+        // member bypass moderation. Moderators publish via the mgr
+        // processors. Tickets::saveComment() computes the same value
+        // from the same config, so the action.php flow is unchanged.
+        $autoPublish = $this->guest
+            ? !empty($this->ticketsConfigValue('autoPublishGuest'))
+            : !empty($this->ticketsConfigValue('autoPublish'));
+        $this->setProperty('published', (bool)$autoPublish);
         unset($this->properties['rating'], $this->properties['rating_plus'], $this->properties['rating_minus']);
 
         // Additional properties

@@ -2,7 +2,6 @@
 
 class TicketSubscribeMultipleProcessor extends modProcessor
 {
-    public $permission = 'section_unsubscribe';
     /**
      * @return array|string
      */

@@ -75,6 +75,9 @@ class TicketCreateProcessor extends modResourceCreateProcessor
         }
         if (empty($properties['disable_jevix'])) {
             $introtext = $this->object->Jevix($introtext);
+            if ($introtext === false) {
+                return $this->modx->lexicon('err_no_jevix');
+            }
         }
 
         $createdon = time();
