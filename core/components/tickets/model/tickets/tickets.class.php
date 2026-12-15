@@ -189,7 +189,9 @@ class Tickets
                 'message' => $this->modx->lexicon('access_denied'),
             ));
         }
-        $this->modx->error->reset();
+        if (is_object($this->modx->error)) {
+            $this->modx->error->reset();
+        }
         $processorsPath = !empty($this->config['processorsPath'])
             ? $this->config['processorsPath']
             : MODX_CORE_PATH . 'components/tickets/processors/';
