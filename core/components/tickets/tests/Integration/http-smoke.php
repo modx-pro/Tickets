@@ -54,7 +54,7 @@ $response = $modx->runProcessor('resource/create', array(
     'template' => $template,
     'parent' => 0,
     'context_key' => 'web',
-    'content' => '[[!TicketComments? &allowGuest=`1`]]',
+    'content' => '[[!TicketComments? &allowGuest=`1` &enableCaptcha=`0`]]',
 ));
 if ($response->isError()) {
     $fail('page fixture creation failed: ' . $response->getMessage());
