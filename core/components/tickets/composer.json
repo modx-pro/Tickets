@@ -1,0 +1,34 @@
+{
+    "name": "modxpro/tickets",
+    "description": "Blogging and comments system for MODX Revolution 2.",
+    "keywords": [
+        "MODX",
+        "blog",
+        "comments",
+        "tickets"
+    ],
+    "license": "GPL-2.0-only",
+    "authors": [
+        {
+            "name": "Vasiliy Naumkin",
+            "email": "bezumkin@yandex.ru"
+        }
+    ],
+    "type": "library",
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "autoload-dev": {
+        "psr-4": {
+            "ModxPro\\Tickets\\Tests\\": "tests/"
+        }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6 || ^10.5 || ^11.5"
+    },
+    "scripts": {
+        "test": "phpunit --configuration phpunit.xml.dist --testsuite Unit",
+        "test:integration": "phpunit --configuration phpunit.xml.dist --testsuite Integration",
+        "test:all": "phpunit --configuration phpunit.xml.dist",
+        "test:coverage": "phpunit --configuration phpunit.xml.dist --testsuite Unit --coverage-clover coverage/clover.xml --coverage-html coverage/html"
+    }
+}

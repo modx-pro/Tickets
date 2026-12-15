@@ -1,1 +1,8 @@
 .idea
+/core/components/tickets/vendor/
+/core/components/tickets/.phpunit.cache
+/core/components/tickets/coverage/
+/core/components/tickets/tests/tmp/
+core/components/tickets/composer.lock
+.phpunit.result.cache
+core/components/tickets/.phpunit.result.cache
