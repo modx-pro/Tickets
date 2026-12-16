@@ -46,6 +46,7 @@ echo "== MODX 3 in-container CI =="
 docker run --rm --network "${NETWORK}" \
     -v "${REPO}:/work" \
     -e DB_HOST="${MYSQL_CTR}" \
+    -e MODX_GIT_REF="${MODX_GIT_REF:-}" \
     "${IMAGE}" \
     bash _build/local-ci/in-container.sh
 
