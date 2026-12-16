@@ -147,4 +147,7 @@ php _build/ci-smoke-modx3-frontend-ticket.php
 echo "== Data upgrade smoke =="
 php _build/ci-smoke-modx3-upgrade.php
 
+echo "== Data upgrade dump smoke (real MODX 2 fixture) =="
+php _build/ci-smoke-modx3-upgrade-dump.php
+
 echo "LOCAL_CI_MODX3_OK"
