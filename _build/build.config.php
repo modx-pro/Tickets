@@ -38,6 +38,7 @@ const BUILD_EVENT_UPDATE = true;
 const BUILD_POLICY_UPDATE = true;
 const BUILD_POLICY_TEMPLATE_UPDATE = true;
 const BUILD_PERMISSION_UPDATE = true;
+const BUILD_MENU_UPDATE = true;
 
 const BUILD_CHUNK_STATIC = false;
 const BUILD_SNIPPET_STATIC = false;

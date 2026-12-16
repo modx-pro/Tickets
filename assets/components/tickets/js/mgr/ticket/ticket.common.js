@@ -271,7 +271,7 @@ Ext.extend(Tickets.panel.Ticket, MODx.panel.Resource, {
                     xtype: 'hidden',
                     name: 'class_key',
                     id: 'modx-resource-class-key',
-                    value: 'Ticket'
+                    value: 'tickets\\Model\\Ticket'
                 }]
             }, {
                 html: '<hr />',
@@ -376,7 +376,7 @@ Ext.extend(Tickets.panel.Ticket, MODx.panel.Resource, {
                         MODx.Ajax.request({
                             url: Tickets.config.connector_url,
                             params: {
-                                action: 'mgr/comment/getunpublishedcount',
+                                action: 'Tickets\\Processors\\Mgr\\Comment\\GetUnpublishedCount',
                                 parents: config.record.id
                             },
                             listeners: {

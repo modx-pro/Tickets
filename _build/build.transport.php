@@ -235,9 +235,27 @@ foreach ($BUILD_RESOLVERS as $resolver) {
 
 $builder->putVehicle($vehicle);
 
-// Menus are not packaged on the MODX 3 spike line: MODX 3 removed
-// the modAction class the MODX 2 menu vehicle relied on. The mgr
-// menu returns with the controllers increment (see SPIKE-MODX3.md).
+/* add menu items (MODX 3 modMenu carries action/namespace directly;
+   the MODX 2 modAction relation is gone) */
+if (defined('BUILD_MENU_UPDATE')) {
+    $menus = include $sources['data'] . 'transport.menu.php';
+    $attributes = array(
+        xPDOTransport::PRESERVE_KEYS => false,
+        xPDOTransport::UPDATE_OBJECT => BUILD_MENU_UPDATE,
+        xPDOTransport::UNIQUE_KEY => array('text', 'parent'),
+    );
+    if (is_array($menus)) {
+        foreach ($menus as $menu) {
+            $vehicle = $builder->createVehicle($menu, $attributes);
+            $builder->putVehicle($vehicle);
+            /** @var modMenu $menu */
+            $modx->log(modX::LOG_LEVEL_INFO, 'Packaged in menu "' . $menu->get('text') . '".');
+        }
+    } else {
+        $modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in menu.');
+    }
+    unset($vehicle, $menus, $menu, $attributes);
+}
 
 /* now pack in the license file, readme and setup options */
 $package_attributes = array(

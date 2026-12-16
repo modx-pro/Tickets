@@ -7,3 +7,9 @@ core/components/tickets/composer.lock
 .phpunit.result.cache
 core/components/tickets/.phpunit.result.cache
 *.transport.zip
+
+# local-ci stand artifacts
+/modx/
+/.local-ci-cache/
+/pdotools3-src/
+/jevix-src/

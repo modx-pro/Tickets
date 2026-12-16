@@ -4,7 +4,7 @@ Tickets.window.CreateComment = function (config) {
     Ext.applyIf(config, {
         title: _('ticket_comment_create'),
         url: Tickets.config.connector_url,
-        action: 'mgr/comment/create',
+        action: 'Tickets\\Processors\\Mgr\\Comment\\Create',
         fields: this.getFields(config),
         keys: this.getKeys(config),
         width: 700,
@@ -62,7 +62,7 @@ Tickets.window.UpdateComment = function (config) {
 
     Ext.applyIf(config, {
         title: _('ticket_comment_update'),
-        action: 'mgr/comment/update',
+        action: 'Tickets\\Processors\\Mgr\\Comment\\Update',
     });
     Tickets.window.UpdateComment.superclass.constructor.call(this, config);
 };

@@ -91,7 +91,7 @@ Ext.extend(Tickets.panel.Home, MODx.Panel, {
     loadUnpublishedCount: function () {
         MODx.Ajax.request({
             url: Tickets.config.connector_url,
-            params: {action: 'mgr/comment/getunpublishedcount'},
+            params: {action: 'Tickets\\Processors\\Mgr\\Comment\\GetUnpublishedCount'},
             listeners: {
                 success: {
                     fn: function (r) {

@@ -4,7 +4,7 @@ Tickets.grid.Threads = function (config) {
     Ext.applyIf(config, {
         url: Tickets.config.connector_url,
         baseParams: {
-            action: 'mgr/thread/getlist',
+            action: 'Tickets\\Processors\\Mgr\\Thread\\GetList',
         },
         fields: this.getFields(),
         columns: this.getColumns(config),
@@ -164,7 +164,7 @@ Ext.extend(Tickets.grid.Threads, MODx.grid.Grid, {
         MODx.Ajax.request({
             url: Tickets.config.connector_url,
             params: {
-                action: 'mgr/thread/multiple',
+                action: 'Tickets\\Processors\\Mgr\\Thread\\Multiple',
                 method: method,
                 ids: Ext.util.JSON.encode(ids),
             },
