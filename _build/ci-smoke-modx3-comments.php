@@ -238,6 +238,15 @@ if (strpos($html, 'comment-form') === false) {
     $cleanup();
     $fail('comment form not rendered on the page');
 }
+// Fenom flip (increment 13): converted {$field} tags and remaining
+// MODX tags (lexicon, dotted placeholders, conditionals) must all
+// be resolved by the Fenom-first pipeline — no raw tags may leak.
+foreach (array('[[+', '[[%', '{$') as $leak) {
+    if (strpos($html, $leak) !== false) {
+        $cleanup();
+        $fail('unprocessed tag leaked into rendered page: ' . $leak);
+    }
+}
 if (!preg_match('/"csrfToken"\s*:\s*"([a-f0-9]{32,})"/', $html, $m)) {
     $cleanup();
     $fail('csrfToken not found on the rendered page');
