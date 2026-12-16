@@ -528,3 +528,29 @@ restructuring, see increment 8).
   MODX 3.2.4 (CI, release zip) and MODX 3.x @ `d0f6874`
   (local stand, source build). No 3.3 release zip exists yet,
   so 3.x stays a local/manual check, not a CI job.
+
+## Increment 11 (schema parity vs 1.15.0 + Gallery3x research)
+
+- `_build/ci-check-schema-parity.php` compares the released
+  1.15.0 (MODX 2) mysql maps against the MODX 3
+  `tickets\Model` metaMaps: fields, fieldMeta and indexes are
+  identical for all 12 classes except the explicit FQCN
+  `class_key` defaults the MODX 3 generator emits on
+  Ticket/TicketsSection maps (`SCHEMA-PARITY-OK`). The
+  `modx_tickets_*` tables are therefore dump-compatible between
+  the lines; the remaining upgrade surface is `site_content`
+  row shape (MODX core's own 2→3 upgrade responsibility) plus
+  the `class_key`/`class` value migration proven by the
+  synthetic upgrade smoke. A full MODX 2 dump import remains
+  unexecuted but no longer carries schema risk on our tables.
+- Gallery3x (modstore, 3.8.0-pl, free) is the maintained
+  MODX 3 successor to ms2Gallery, with its own CLI importer for
+  legacy ms2Gallery data. Its programmatic sync API is not
+  documented beyond the DB schema (`Gallery3x\Model\*`), and
+  the package zip is not downloadable without a modstore/extras
+  account (403), so a Tickets-side sync implementation cannot
+  be verified against its thumbnail/`properties` format yet.
+  Deferred until the package source is obtainable; the
+  `ms2gallery_sync_tickets` setting remains a guarded no-op on
+  the MODX 3 line in the meantime (decision recorded here for
+  the extraction phase).
