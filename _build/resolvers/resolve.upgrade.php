@@ -20,10 +20,37 @@ if ($transport->xpdo) {
                 }
             }
 
-            // MODX 2 legacy cleanup (modAction lookup, mgr font-awesome
-            // assets, index.class.php) is dropped on the MODX 3 line:
-            // the modAction class no longer exists and 2.0 installs
-            // fresh instead of upgrading 1.x rows in place (spike).
+            // Data upgrade from 1.x (MODX 2 class names) to 2.0
+            // (MODX 3 FQCNs): migrate stored class_key/class values
+            // so legacy tickets/sections and vote/star/file rows
+            // stay visible to tickets\\Model\\* queries. Table
+            // names are unchanged between the lines.
+            $prefix = $modx->getOption('table_prefix', null, 'modx_');
+            $contentTable = $modx->getTableName('MODX\\Revolution\\modResource');
+            $classKeyMap = array(
+                'Ticket' => 'tickets\\Model\\Ticket',
+                'TicketsSection' => 'tickets\\Model\\TicketsSection',
+            );
+            foreach ($classKeyMap as $legacy => $fqcn) {
+                $modx->query(
+                    "UPDATE {$contentTable} SET class_key = " . $modx->quote($fqcn)
+                    . " WHERE class_key = " . $modx->quote($legacy)
+                );
+                $modx->log(modX::LOG_LEVEL_INFO, 'Migrated class_key ' . $legacy . ' to ' . $fqcn);
+            }
+            $classMap = array(
+                'Ticket' => 'tickets\\Model\\Ticket',
+                'TicketComment' => 'tickets\\Model\\TicketComment',
+            );
+            foreach (array('tickets_votes', 'tickets_stars', 'tickets_files') as $tableSuffix) {
+                foreach ($classMap as $legacy => $fqcn) {
+                    $modx->query(
+                        "UPDATE {$prefix}{$tableSuffix} SET class = " . $modx->quote($fqcn)
+                        . " WHERE class = " . $modx->quote($legacy)
+                    );
+                }
+                $modx->log(modX::LOG_LEVEL_INFO, 'Migrated class values in ' . $tableSuffix);
+            }
             break;
 
         case xPDOTransport::ACTION_UNINSTALL:

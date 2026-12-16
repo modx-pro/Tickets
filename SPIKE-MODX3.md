@@ -474,10 +474,16 @@ tracked into extraction):
 
 - Frontend ticket save (`TicketForm` → `action.php ticket/save`
   → core `resource/create|update` with server-set FQCN
-  `class_key`) is not covered by any smoke; the mgr ticket
-  create/update processors are covered.
-- 1.x → 2.0 data upgrade on MODX 3 with a real table dump is
-  untested (resolver ported mechanically in increment 1).
+  `class_key`): covered since increment 9 by
+  `_build/ci-smoke-modx3-frontend-ticket.php` (web login, form
+  render with `form_key`, create + update over HTTP, DB asserts).
+- 1.x → 2.0 data upgrade: `resolve.upgrade` ACTION_UPGRADE now
+  migrates legacy `class_key`/`class` values (`Ticket`,
+  `TicketsSection`, `TicketComment` → FQCNs) in `site_content`
+  and the tickets votes/stars/files tables; covered since
+  increment 9 by `_build/ci-smoke-modx3-upgrade.php` with
+  synthetic legacy rows. A real MODX 2 dump upgrade is still
+  untested end-to-end.
 - Jevix on MODX 3 comes from `modx-pro/modx-jevix`
   `fix/modx3-support` built from source in CI; a released
   MODX 3 Jevix package for end-user dependency resolution does

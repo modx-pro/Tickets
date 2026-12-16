@@ -110,4 +110,10 @@ php "${WORKSPACE}/modx/core/components/tickets/cron/mail_queue.php"
 php "${WORKSPACE}/modx/core/components/tickets/cron/rebuild_rating.php"
 php "${WORKSPACE}/modx/core/components/tickets/cron/remove_votes.php"
 
+echo "== Frontend ticket HTTP smoke =="
+php _build/ci-smoke-modx3-frontend-ticket.php
+
+echo "== Data upgrade smoke =="
+php _build/ci-smoke-modx3-upgrade.php
+
 echo "LOCAL_CI_MODX3_OK"

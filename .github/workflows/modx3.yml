@@ -138,3 +138,11 @@ jobs:
           php modx/core/components/tickets/cron/mail_queue.php
           php modx/core/components/tickets/cron/rebuild_rating.php
           php modx/core/components/tickets/cron/remove_votes.php
+      - name: Frontend ticket HTTP smoke (MODX 3)
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: php _build/ci-smoke-modx3-frontend-ticket.php
+      - name: Data upgrade smoke (MODX 3)
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: php _build/ci-smoke-modx3-upgrade.php
