@@ -133,3 +133,8 @@ jobs:
         env:
           MODX_TEST_BASE: ${{ github.workspace }}/modx/
         run: php _build/ci-smoke-modx3-mgr-ui.php
+      - name: Cron scripts (MODX 3)
+        run: |
+          php modx/core/components/tickets/cron/mail_queue.php
+          php modx/core/components/tickets/cron/rebuild_rating.php
+          php modx/core/components/tickets/cron/remove_votes.php

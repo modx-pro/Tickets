@@ -5,7 +5,7 @@
 
     <div class="form-group">
         <label for="ticket-sections">[[%tickets_section]]</label>
-        <select name="parent" class="form-control" id="ticket-sections">[[+sections]]</select>
+        <select name="parent" class="form-control" id="ticket-sections">{$sections}</select>
         <span class="error"></span>
     </div>
 
@@ -23,7 +23,7 @@
     </div>
 
     <div class="ticket-form-files">
-        [[+files]]
+        {$files}
     </div>
 
     <div class="form-actions row">

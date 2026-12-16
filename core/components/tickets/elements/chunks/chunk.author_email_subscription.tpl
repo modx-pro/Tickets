@@ -1,12 +1,12 @@
 [[%ticket_email_subscribed_author?
-&id=`[[+id]]`
+&id=`{$id}`
 &fullname=`[[+user.fullname]]`
 &section=`[[+section.id]]`
 &section_title=`[[+section.pagetitle]]`
-&pagetitle=`[[+pagetitle]]`
+&pagetitle=`{$pagetitle}`
 ]]
 
-<pre style="background-color:#efefef;">[[+introtext]]</pre>
+<pre style="background-color:#efefef;">{$introtext}</pre>
 <br/><br/>
 
-<a href="[[~[[+id]]?scheme=`full`]]">[[%ticket_email_view]]</a>
+<a href="[[~{$id}?scheme=`full`]]">[[%ticket_email_view]]</a>

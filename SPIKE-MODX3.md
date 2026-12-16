@@ -398,3 +398,35 @@ cron bootstraps, Fenom chunk pass.
   `_build/local-ci/run.sh` (image/caches reused between runs).
 
 Remaining for the spike: cron bootstraps, Fenom chunk pass.
+
+## Increment 8 (cron + Fenom chunk pass) — status
+
+- Cron bootstraps ported (`mail_queue`, `rebuild_rating`,
+  `remove_votes`): MODX 3 API-mode bootstrap (error service via
+  `$modx->services->add`, FQCN log constants), `tickets\Model\*` /
+  `MODX\Revolution\*` class strings everywhere (including raw SQL
+  `Vote.class` criteria, which now store FQCNs),
+  `AuthorProfile` replaced by direct `TicketAuthor` id lookup in
+  `rebuild_rating` (same as plugin/mgr rebuild). CI + local stand
+  execute all three installed cron scripts after the smokes.
+- Fenom chunk pass (partial, deliberate): simple flat placeholders
+  (`[[+field]]` → `{$field}`, 218 occurrences) and
+  `[[+field:htmlent]]` → `{$field|escape}` (21) converted in 30 of
+  31 chunks. Remaining syntax stays on the MODX parser fallback
+  (pdoTools3 `getChunk` runs Fenom first, then placeholder
+  replacement, then the parser for leftovers when
+  `fastMode=false`): dotted placeholders (`[[+ticket.title]]`,
+  flat dotted row keys are not nested arrays for Fenom),
+  `[[%lexicon]]` tags, `isloggedin`/`notempty` conditionals and the
+  custom `userinfo` filter in the wrapper/subscribe/preview
+  chunks. A full `fastMode=true` flip is blocked on restructuring
+  rows into nested arrays and re-expressing those conditionals;
+  parser mode is fully supported on MODX 3, so this is deferred
+  rather than hacked. All smokes (comments gate, web lists, mgr
+  forms) render the converted chunks green locally
+  (`LOCAL_CI_ALL_OK`).
+
+Remaining for the spike: none of the inventoried areas — next
+step is the gate review against #262 (package installs,
+`TicketComments` end-to-end) and the maintainer decisions
+(repo name/version, minimum MODX 3.x).

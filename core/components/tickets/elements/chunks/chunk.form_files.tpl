@@ -1,5 +1,5 @@
 <div id="ticket-files-list">
-    [[+files]]
+    {$files}
     <div class="clearfix"></div>
 </div>
 
