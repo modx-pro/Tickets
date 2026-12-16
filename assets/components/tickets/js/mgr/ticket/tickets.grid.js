@@ -4,7 +4,7 @@ Tickets.grid.Section = function (config) {
     Ext.applyIf(config, {
         url: Tickets.config.connector_url,
         baseParams: {
-            action: 'mgr/ticket/getlist',
+            action: 'Tickets\\Processors\\Mgr\\Ticket\\GetList',
             parent: config.parent || 0,
         },
         fields: this.getFields(),
@@ -195,7 +195,7 @@ Ext.extend(Tickets.grid.Section, MODx.grid.Grid, {
         var createPage = MODx.action
             ? MODx.action['resource/create']
             : 'resource/create';
-        location.href = 'index.php?a=' + createPage + '&class_key=Ticket&parent=' + MODx.request.id + '&context_key=' + MODx.ctx;
+        location.href = 'index.php?a=' + createPage + '&class_key=tickets\\Model\\Ticket&parent=' + MODx.request.id + '&context_key=' + MODx.ctx;
     },
 
     editTicket: function () {
@@ -218,7 +218,7 @@ Ext.extend(Tickets.grid.Section, MODx.grid.Grid, {
         MODx.Ajax.request({
             url: Tickets.config.connector_url,
             params: {
-                action: 'mgr/ticket/multiple',
+                action: 'Tickets\\Processors\\Mgr\\Ticket\\Multiple',
                 method: method,
                 ids: Ext.util.JSON.encode(ids),
             },

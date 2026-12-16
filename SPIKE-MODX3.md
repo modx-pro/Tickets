@@ -343,3 +343,58 @@ ExtJS, cron bootstraps, Fenom chunk pass, connector.php.
 
 Remaining for the spike: mgr controllers + ExtJS + connector,
 cron bootstraps, Fenom chunk pass.
+
+## Increment 7 (mgr UI: controllers, connector, ExtJS, menu) — status
+
+- Controllers ported: `home` extends
+  `MODX\Revolution\modExtraManagerController`; ticket/section
+  create/update/data keep their legacy global class names
+  (`TicketCreateManagerController` etc.) and extend the MODX 3
+  core `Resource*ManagerController` classes, with a load guard
+  (`class_exists(..., false)` + require of the core controller
+  file) for standalone includes. Derivative dispatch needs no
+  routing changes: MODX 3 `ResourceManagerController::
+  getInstance()` delegates by `class_key` to
+  `{Alias}{Create,Update,Data}ManagerController` in the directory
+  returned by the model classes' existing `getControllerPath()`.
+  Home is reached as `?a=home&namespace=tickets` (legacy loader
+  naming still supported).
+- `assets/.../connector.php` rewritten for MODX 3: API-mode
+  bootstrap, `initialize('mgr')`, `modConnectorRequest` forced via
+  config, `handleRequest()` with the tickets processors path.
+  Mgr JS now sends processor FQCNs (`Tickets\Processors\Mgr\*`)
+  instead of legacy `mgr/...` action paths (the file-return
+  convention no longer applies to namespaced processors), and
+  `class_key` values (hidden fields + create-page URL) use
+  `tickets\Model\Ticket` / `tickets\Model\TicketsSection`.
+- Mgr menu vehicle restored: MODX 3 `modMenu` carries
+  `action`/`namespace` directly (no `modAction` relation), unique
+  key `(text, parent)`, gated by `BUILD_MENU_UPDATE`.
+- **Model package registration**: `bootstrap.php` now calls
+  `addPackage('tickets\Model', ...)` at namespace bootstrap time.
+  Processor-only connector requests run before the `Tickets`
+  service is ever constructed; without registration xPDO guesses
+  the class path with wrong casing on Linux and model queries
+  silently return nothing. (Previously masked by explicit
+  `addPackage` in the service constructor and smoke scripts.)
+- `Tickets::loadManagerFiles()` typehint now imports
+  `MODX\Revolution\modManagerController` (was unqualified inside
+  the `Tickets` namespace and would TypeError when called).
+- CI adds `_build/ci-smoke-modx3-mgr-ui.php`: real manager login
+  over HTTP, home controller render, connector dispatch
+  (GetUnpublishedCount, Section GetList) with the scraped
+  MODAUTH token (note: the token contains `.`/`_`, so the scrape
+  regex must allow them), and derivative ticket/section
+  create+update controller renders. Green locally via
+  `_build/local-ci/run.sh` (`SMOKE3_MGR_UI_OK`).
+
+## Local CI stand (tooling, this increment's base)
+
+- `_build/local-ci/` mirrors `.github/workflows/modx3.yml` in
+  Docker (PHP 8.2 + MySQL 8.0): MODX 3.2.4 CLI install, pdoTools3
+  + Jevix source builds, Tickets package build/install, verify +
+  all smokes, plus host lint/unit. Run it before pushing so
+  GitHub Actions only sees green commits:
+  `_build/local-ci/run.sh` (image/caches reused between runs).
+
+Remaining for the spike: cron bootstraps, Fenom chunk pass.

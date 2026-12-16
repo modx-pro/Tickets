@@ -4,7 +4,7 @@ Tickets.grid.Authors = function (config) {
     Ext.applyIf(config, {
         url: Tickets.config.connector_url,
         baseParams: {
-            action: 'mgr/author/getlist',
+            action: 'Tickets\\Processors\\Mgr\\Author\\GetList',
         },
         fields: this.getFields(),
         columns: this.getColumns(config),
@@ -238,7 +238,7 @@ Ext.extend(Tickets.grid.Authors, MODx.grid.Grid, {
         MODx.Ajax.request({
             url: Tickets.config.connector_url,
             params: {
-                action: 'mgr/author/rebuild',
+                action: 'Tickets\\Processors\\Mgr\\Author\\Rebuild',
                 start: start || 0,
             },
             listeners: {

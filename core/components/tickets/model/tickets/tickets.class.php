@@ -2,6 +2,7 @@
 
 namespace Tickets;
 
+use MODX\Revolution\modManagerController;
 use MODX\Revolution\modX;
 use ModxPro\PdoTools\Fetch;
 use PDO;

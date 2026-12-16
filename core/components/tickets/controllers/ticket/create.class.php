@@ -1,5 +1,11 @@
 <?php
 
+// The derivative delegation flow loads the core controller first;
+// guard for standalone loads (tests, direct includes).
+if (!class_exists('ResourceCreateManagerController', false)) {
+    require_once dirname(__DIR__, 4) . '/../manager/controllers/default/resource/create.class.php';
+}
+
 class TicketCreateManagerController extends ResourceCreateManagerController
 {
     /** @var TicketsSection $resource */
@@ -54,7 +60,7 @@ class TicketCreateManagerController extends ResourceCreateManagerController
         $this->resourceArray['properties']['tickets'] = $properties;
 
         /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('Tickets');
+        $Tickets = $this->modx->getService('tickets');
         $Tickets->loadManagerFiles($this, array(
             'config' => true,
             'utils' => true,

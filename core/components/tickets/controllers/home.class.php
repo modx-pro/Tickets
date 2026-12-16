@@ -1,6 +1,6 @@
 <?php
 
-class TicketsHomeManagerController extends modExtraManagerController
+class TicketsHomeManagerController extends \MODX\Revolution\modExtraManagerController
 {
 
     /**
@@ -27,7 +27,7 @@ class TicketsHomeManagerController extends modExtraManagerController
     public function loadCustomCssJs()
     {
         /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('Tickets');
+        $Tickets = $this->modx->getService('tickets');
 
         $Tickets->loadManagerFiles($this, array(
             'config' => true,
@@ -55,7 +55,7 @@ class TicketsHomeManagerController extends modExtraManagerController
     public function getTemplateFile()
     {
         /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('Tickets');
+        $Tickets = $this->modx->getService('tickets');
 
         return $Tickets->config['templatesPath'] . 'home.tpl';
     }

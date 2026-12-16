@@ -1,5 +1,11 @@
 <?php
 
+// The derivative delegation flow loads the core controller first;
+// guard for standalone loads (tests, direct includes).
+if (!class_exists('ResourceUpdateManagerController', false)) {
+    require_once dirname(__DIR__, 4) . '/../manager/controllers/default/resource/update.class.php';
+}
+
 class TicketUpdateManagerController extends ResourceUpdateManagerController
 {
     /** @var  Ticket $resource */
@@ -42,7 +48,7 @@ class TicketUpdateManagerController extends ResourceUpdateManagerController
         $this->resourceArray['properties']['tickets'] = $this->resource->getProperties('tickets');
 
         /** @var Tickets $Tickets */
-        $Tickets = $this->modx->getService('Tickets');
+        $Tickets = $this->modx->getService('tickets');
         $Tickets->loadManagerFiles($this, array(
             'config' => true,
             'utils' => true,
@@ -54,7 +60,7 @@ class TicketUpdateManagerController extends ResourceUpdateManagerController
         $this->addLastJavascript($Tickets->config['jsUrl'] . 'mgr/misc/strftime-min-1.3.js');
 
         $neighborhood = array();
-        if ($this->resource instanceof Ticket) {
+        if ($this->resource instanceof \tickets\Model\Ticket) {
             $neighborhood = $this->resource->getNeighborhood();
         }
         $ready = array(

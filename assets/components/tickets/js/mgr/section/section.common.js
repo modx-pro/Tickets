@@ -103,7 +103,7 @@ Ext.extend(Tickets.panel.SectionSettings, MODx.VerticalTabs, {
             name: 'class_key',
             xtype: 'hidden',
             id: 'modx-resource-class-key-hidden',
-            value: 'TicketsSection'
+            value: 'tickets\\Model\\TicketsSection'
         }];
     },
 

@@ -69,7 +69,7 @@ Ext.extend(Tickets.panel.CreateTicketsSection, MODx.panel.Resource, {
             xtype: 'hidden',
             name: 'class_key',
             id: 'modx-resource-class-key',
-            value: 'TicketsSection'
+            value: 'tickets\\Model\\TicketsSection'
         });
         fields.push({
             xtype: 'hidden',

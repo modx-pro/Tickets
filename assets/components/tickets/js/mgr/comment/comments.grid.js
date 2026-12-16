@@ -4,7 +4,7 @@ Tickets.grid.Comments = function (config) {
     Ext.applyIf(config, {
         url: Tickets.config.connector_url,
         baseParams: {
-            action: 'mgr/comment/getlist',
+            action: 'Tickets\\Processors\\Mgr\\Comment\\GetList',
             section: config.section,
             parents: config.parents,
             threads: config.threads,
@@ -186,7 +186,7 @@ Ext.extend(Tickets.grid.Comments, MODx.grid.Grid, {
         MODx.Ajax.request({
             url: Tickets.config.connector_url,
             params: {
-                action: 'mgr/comment/get',
+                action: 'Tickets\\Processors\\Mgr\\Comment\\Get',
                 id: record.id,
             },
             listeners: {
@@ -214,7 +214,7 @@ Ext.extend(Tickets.grid.Comments, MODx.grid.Grid, {
 
     createComment: function () {
         var params = {
-            action: 'mgr/thread/get',
+            action: 'Tickets\\Processors\\Mgr\\Thread\\Get',
         };
         if (this.config.threads) {
             // on page App Tickets
@@ -257,7 +257,7 @@ Ext.extend(Tickets.grid.Comments, MODx.grid.Grid, {
             : this.menu.record;
         
         var params = {
-            action: 'mgr/thread/get',
+            action: 'Tickets\\Processors\\Mgr\\Thread\\Get',
         };
         if (this.config.threads) {
             // on page App Tickets
@@ -310,7 +310,7 @@ Ext.extend(Tickets.grid.Comments, MODx.grid.Grid, {
         MODx.Ajax.request({
             url: Tickets.config.connector_url,
             params: {
-                action: 'mgr/comment/multiple',
+                action: 'Tickets\\Processors\\Mgr\\Comment\\Multiple',
                 method: method,
                 ids: Ext.util.JSON.encode(ids),
             },

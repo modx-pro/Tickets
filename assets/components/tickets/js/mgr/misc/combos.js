@@ -50,7 +50,7 @@ MODx.combo.TicketsSection = function (config) {
         hiddenName: 'parent-cmp',
         url: Tickets.config.connector_url,
         baseParams: {
-            action: 'mgr/section/getlist',
+            action: 'Tickets\\Processors\\Mgr\\Section\\GetList',
             combo: 1,
             id: config.value
         },
@@ -134,7 +134,7 @@ Tickets.combo.TicketThread = function (config) {
         hiddenName: 'thread',
         url: Tickets.config.connector_url,
         baseParams: {
-            action: 'mgr/thread/getlist',
+            action: 'Tickets\\Processors\\Mgr\\Thread\\GetList',
             combo: 1,
             id: config.value
         },

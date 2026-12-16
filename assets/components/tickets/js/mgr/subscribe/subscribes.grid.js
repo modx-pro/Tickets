@@ -4,7 +4,7 @@ Tickets.grid.Subscribes = function (config) {
   Ext.applyIf(config, {
       url: Tickets.config.connector_url,
       baseParams: {
-          action: 'mgr/subscribe/getlist',
+          action: 'Tickets\\Processors\\Mgr\\Subscribe\\GetList',
           parents: config.parents,
       },
       fields: this.getFields(),
@@ -124,7 +124,7 @@ Ext.extend(Tickets.grid.Subscribes, MODx.grid.Grid, {
       MODx.Ajax.request({
           url: Tickets.config.connector_url,
           params: {
-              action: 'mgr/subscribe/multiple',
+              action: 'Tickets\\Processors\\Mgr\\Subscribe\\Multiple',
               method: method,
               ids: Ext.util.JSON.encode(ids),
               parents: parents
