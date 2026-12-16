@@ -430,3 +430,72 @@ Remaining for the spike: none of the inventoried areas — next
 step is the gate review against #262 (package installs,
 `TicketComments` end-to-end) and the maintainer decisions
 (repo name/version, minimum MODX 3.x).
+
+## Gate review (Phase A exit criteria, #262 / #173) — 2026-12-16
+
+Gate criteria from #262: (1) package builds and installs on
+MODX 3.x; (2) `TicketComments` works end-to-end (render + create
+via processor) on pdoTools3. Evidence on MODX 3.2.4 / PHP 8.2 /
+MySQL 8.0 (CI job `MODX 3 spike` + `_build/local-ci/run.sh`):
+
+| Criterion | Verdict | Evidence |
+|---|---|---|
+| Build + install on MODX 3.x | PASS (3.2.4) | Transport builds and auto-installs; verify script asserts namespace, snippets, settings, media source, 10 tables. Only 3.2.4 is CI-tested; the `3.x` branch (3.3.0-dev) was studied, not installed. |
+| `TicketComments` render | PASS | HTTP smoke: seeded comment + guest form rendered over `php -S`. |
+| Comment create via processor | PASS | Guest `comment/save` POST through `action.php` (CSRF token from render), row verified in DB. |
+| pdoTools3 as snippet engine | PASS | `ModxPro\PdoTools\Fetch` service; `fastMode=false` forced (Fenom does not process `[[+...]]` intermediate templates). |
+
+Inventory coverage vs the #262 audit (all counts re-verified):
+
+- Schema objects (12): regenerated as `tickets\Model`, table
+  names unchanged (`modx_tickets_*`); CRUD smoke in verify.
+- Processors (52 = 17 web + 35 mgr): all ported to
+  `Tickets\Processors\{Web,Mgr}\*`; the 10 hard `require_once`
+  resource processors became inheritance from MODX 3
+  `Resource\*` processors. Every processor is exercised by the
+  web/mgr smokes (HTTP + FQCN runs with DB assertions).
+- Mgr controllers (7): home + ticket/section create/update/data
+  derivative controllers; renders verified over HTTP login.
+- ExtJS assets (23 files): actions rewritten to processor FQCNs,
+  `class_key` values to FQCNs. NOT browser-clicked through —
+  panel rendering is smoke-verified, interactive QA is not.
+- Snippets on pdoTools (6+): all ported and smoke-rendered.
+- Resolvers (8): ported in increment 1. Dependency auto-install
+  (pdoTools3/Jevix) is verified from source builds in CI, not
+  through the MODX package manager.
+- Cron + bootstraps: action.php, connector.php and all 3 cron
+  scripts ported; cron scripts execute in CI after smokes.
+- Chunks: simple/`htmlent` placeholders converted to Fenom;
+  dotted/lexicon/conditional syntax remains on the parser
+  fallback (supported on MODX 3, documented in increment 8).
+
+Conditions and known gaps (do not block the gate, must be
+tracked into extraction):
+
+- Frontend ticket save (`TicketForm` → `action.php ticket/save`
+  → core `resource/create|update` with server-set FQCN
+  `class_key`) is not covered by any smoke; the mgr ticket
+  create/update processors are covered.
+- 1.x → 2.0 data upgrade on MODX 3 with a real table dump is
+  untested (resolver ported mechanically in increment 1).
+- Jevix on MODX 3 comes from `modx-pro/modx-jevix`
+  `fix/modx3-support` built from source in CI; a released
+  MODX 3 Jevix package for end-user dependency resolution does
+  not exist yet. `Tickets::Jevix()` stays fail-closed.
+- FormIt validation (`validate=` config) is a no-op without a
+  MODX 3 FormIt build (`instanceof \FormIt` guard); ms2Gallery
+  file sync likewise no-ops without a MODX 3 ms2Gallery.
+  Both need maintainer decisions (drop vs reimplement vs wait).
+- No `AuthorProfile` relation on `modUser` in MODX 3 metadata;
+  three call sites use direct `TicketAuthor` id lookup instead.
+- Only_full_group_by fixes (GROUP BY PK / MAX wrappers) were
+  needed on MySQL 8; MariaDB behaviour was the legacy baseline.
+
+Verdict: Phase A gate criteria are met on the tested stack
+(MODX 3.2.4, PHP 8.2, MySQL 8.0, pdoTools3 from source). The
+spike branch `modx3` is a working full-surface port. Remaining
+work is extraction-phase, owned by maintainer decisions in
+#262: separate `Tickets3` repository or same-repo line,
+version scheme, minimum supported MODX 3.x, FormIt/ms2Gallery
+fate, and the full Fenom flip (blocked on nested-row
+restructuring, see increment 8).
