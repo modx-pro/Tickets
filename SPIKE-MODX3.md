@@ -505,3 +505,26 @@ work is extraction-phase, owned by maintainer decisions in
 version scheme, minimum supported MODX 3.x, FormIt/ms2Gallery
 fate, and the full Fenom flip (blocked on nested-row
 restructuring, see increment 8).
+
+## Increment 10 (MODX 3.x compatibility run) — status
+
+- Full local stand runs green against the MODX `3.x` branch
+  (3.3.0-dev @ `d0f6874`) built from source:
+  `_build/local-ci/run-modx33.sh` (sets `MODX_GIT_REF=3.x`).
+  Git checkouts ship without `core/packages/core.transport.zip`,
+  so the stand builds it via `_build/transport.core.php wc` +
+  `fixzip.php` after `composer install`. All six smokes + cron
+  pass (`LOCAL_CI_ALL_OK`).
+- One upstream incompatibility found, not in Tickets code:
+  MODX 3.x moved to Flysystem 3 and calls
+  `Filesystem::directoryExists()` in media-source moves;
+  pdoTools3 bundles Flysystem 2.5 (via its `modx/revolution`
+  3.2.4 dev lock) and that copy shadows the core one, fataling
+  `TicketFile::save()` path moves. pdoTools3 itself never calls
+  Flysystem, so the stand drops its bundled copies in git mode
+  only. pdoTools3 needs a Flysystem-3 release for MODX 3.3;
+  the 3.2.4 zip path (official CI) is unaffected.
+- Gate-review condition updated: tested stacks are now
+  MODX 3.2.4 (CI, release zip) and MODX 3.x @ `d0f6874`
+  (local stand, source build). No 3.3 release zip exists yet,
+  so 3.x stays a local/manual check, not a CI job.

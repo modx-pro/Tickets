@@ -14,21 +14,39 @@ if [ ! -d vendor ]; then
 fi
 cd "${WORKSPACE}"
 
-echo "== Download MODX 3.2.4-pl (cached) =="
-mkdir -p "${WORKSPACE}/.local-ci-cache"
-ZIP="${WORKSPACE}/.local-ci-cache/modx-3.2.4-pl.zip"
-if [ ! -f "${ZIP}" ]; then
-    if [ -f /tmp/modx3src/modx.zip ]; then
-        cp /tmp/modx3src/modx.zip "${ZIP}"
-    else
-        curl -fsSL -o "${ZIP}" https://modx.s3.amazonaws.com/releases/3.2.4/modx-3.2.4-pl.zip
+if [ -n "${MODX_GIT_REF:-}" ]; then
+    echo "== MODX from git ref ${MODX_GIT_REF} (source build) =="
+    rm -rf "${WORKSPACE}/modx" "${WORKSPACE}/modx33src"
+    git clone --depth 1 --branch "${MODX_GIT_REF}" https://github.com/modxcms/revolution.git "${WORKSPACE}/modx33src"
+    (cd "${WORKSPACE}/modx33src" && composer install --no-interaction --prefer-dist)
+    # Git checkouts ship without the built core transport package
+    # the CLI installer unpacks; build it from source (empty DB is
+    # fine, the builder constructs all objects itself).
+    cp "${WORKSPACE}/modx33src/_build/build.config.sample.php" "${WORKSPACE}/modx33src/_build/build.config.php"
+    sed -i "s|mysql:host=localhost;dbname=revo_test|mysql:host=${DB_HOST};dbname=modx|" "${WORKSPACE}/modx33src/_build/build.config.php"
+    sed -i "s|define('XPDO_DB_USER', '');|define('XPDO_DB_USER', 'root');|" "${WORKSPACE}/modx33src/_build/build.config.php"
+    sed -i "s|define('XPDO_DB_PASS', '');|define('XPDO_DB_PASS', 'root');|" "${WORKSPACE}/modx33src/_build/build.config.php"
+    cp "${WORKSPACE}/modx33src/_build/build.properties.sample.php" "${WORKSPACE}/modx33src/_build/build.properties.php"
+    (cd "${WORKSPACE}/modx33src" && php _build/transport.core.php wc && php _build/fixzip.php core/packages/core.transport.zip)
+    test -f "${WORKSPACE}/modx33src/core/packages/core.transport.zip"
+    mv "${WORKSPACE}/modx33src" "${WORKSPACE}/modx"
+else
+    echo "== Download MODX 3.2.4-pl (cached) =="
+    mkdir -p "${WORKSPACE}/.local-ci-cache"
+    ZIP="${WORKSPACE}/.local-ci-cache/modx-3.2.4-pl.zip"
+    if [ ! -f "${ZIP}" ]; then
+        if [ -f /tmp/modx3src/modx.zip ]; then
+            cp /tmp/modx3src/modx.zip "${ZIP}"
+        else
+            curl -fsSL -o "${ZIP}" https://modx.s3.amazonaws.com/releases/3.2.4/modx-3.2.4-pl.zip
+        fi
     fi
+    echo "== Install MODX (CLI) on ${DB_HOST} =="
+    rm -rf "${WORKSPACE}/modx"
+    unzip -q "${ZIP}" -d "${WORKSPACE}/.local-ci-cache/unzip"
+    mv "${WORKSPACE}/.local-ci-cache/unzip/modx-3.2.4-pl" "${WORKSPACE}/modx"
+    rm -rf "${WORKSPACE}/.local-ci-cache/unzip"
 fi
-echo "== Install MODX (CLI) on ${DB_HOST} =="
-rm -rf "${WORKSPACE}/modx"
-unzip -q "${ZIP}" -d "${WORKSPACE}/.local-ci-cache/unzip"
-mv "${WORKSPACE}/.local-ci-cache/unzip/modx-3.2.4-pl" "${WORKSPACE}/modx"
-rm -rf "${WORKSPACE}/.local-ci-cache/unzip"
 
 # Fresh database for the CLI installer (PDO: the mysql CLI insists
 # on TLS with a self-signed chain against the stock mysql:8 image).
@@ -78,6 +96,19 @@ if [ ! -d "${WORKSPACE}/pdotools3-src" ]; then
     fi
 fi
 (cd "${WORKSPACE}/pdotools3-src/core/components/pdotools" && composer install --no-interaction --prefer-dist)
+if [ -n "${MODX_GIT_REF:-}" ]; then
+    # MODX 3.x dev uses Flysystem 3 (directoryExists() in media
+    # source moves); pdoTools3 bundles Flysystem 2.5 via its
+    # modx/revolution 3.2.4 dev lock and that copy shadows the
+    # core one. pdoTools3 itself never calls Flysystem, so drop
+    # its bundled copies in the stand copy only (upstream issue:
+    # pdoTools3 needs a Flysystem-3 release for MODX 3.3).
+    rm -rf "${WORKSPACE}/pdotools3-src/core/components/pdotools/vendor/league/flysystem" \
+        "${WORKSPACE}/pdotools3-src/core/components/pdotools/vendor/league/flysystem-local" \
+        "${WORKSPACE}/pdotools3-src/core/components/pdotools/vendor/league/flysystem-ftp" \
+        "${WORKSPACE}/pdotools3-src/core/components/pdotools/vendor/league/flysystem-aws-s3-v3" \
+        "${WORKSPACE}/pdotools3-src/core/components/pdotools/vendor/league/flysystem-memory"
+fi
 sed -i "s/const PKG_AUTO_INSTALL = false;/const PKG_AUTO_INSTALL = true;/" "${WORKSPACE}/pdotools3-src/_build/build.config.php"
 php -r '$_SERVER["MODX_BASE_PATH"] = "/work/modx/"; require "/work/pdotools3-src/_build/build.transport.php";'
 
