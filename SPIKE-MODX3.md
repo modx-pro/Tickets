@@ -554,3 +554,29 @@ restructuring, see increment 8).
   `ms2gallery_sync_tickets` setting remains a guarded no-op on
   the MODX 3 line in the meantime (decision recorded here for
   the extraction phase).
+
+## Increment 12 (real MODX 2 dump upgrade) — status
+
+- `_build/fixtures/legacy-1.15-dump.sql` is generated from a
+  real MODX 2.8 + Tickets 1.15.0 install
+  (`_build/local-ci/generate-legacy-dump.sh` +
+  `legacy-gen-data.php`: PHP 7.4 + MariaDB containers, payload
+  copied from the released transport zip, tables created from
+  the 1.15.0 maps, rows seeded through the legacy models,
+  ids remapped to 9001/9002). Data-only dump: all
+  `modx_tickets_*` tables plus the section/ticket
+  `site_content` rows.
+- `ci-smoke-modx3-upgrade-dump.php` imports the fixture into a
+  fresh MODX 3 database, runs `resolve.upgrade`
+  ACTION_UPGRADE, and verifies the legacy ticket/section,
+  vote/star/file class migration and `getTickets` rendering.
+- Findings during generation: (1) MODX 3 dropped the
+  `site_content` columns `donthit`/`privateweb`/`privatemgr`,
+  so a raw MODX 2 dump of that table cannot be imported
+  verbatim — the fixture emits MODX 3-whitelisted INSERTs
+  (core's own 2→3 upgrade handles this for full-site upgrades;
+  Tickets' resolver only owns class values). (2) Direct model
+  saves in MODX 2 do not set `class_key` (processors do), so
+  the generator sets it explicitly like the processors.
+- With this, the data-upgrade condition from the gate review
+  is closed end-to-end for Tickets-owned tables.
