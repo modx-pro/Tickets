@@ -601,3 +601,20 @@ restructuring, see increment 8).
   item from increments 8/12 is closed at pipeline level.
   Remaining MODX-syntax tags in chunks are intentional and
   handled by fastProcess, not by the full parser.
+
+## Increment 14 (browser QA of mgr UI) — status
+
+- Real-browser verification of the mgr ExtJS surface against
+  the local stand (system Chrome via puppeteer-core;
+  `_build/local-ci/browser-qa.js`): manager login, Tickets
+  home controller (all grids load through the assets connector
+  with FQCN actions, 11/11 successful), derivative ticket
+  create/update and section update pages render. No page
+  errors, no failed requests, no bad connector responses; the
+  only console noise is Chrome's benign Permissions-Policy
+  `unload` warning from core pages. Screenshots inspected via
+  DOM text samples (panel/grids/tree present).
+- The gate-review condition "browser QA not done" is closed.
+  The script is manual tooling (not wired into CI): it needs a
+  running stand server and a local Chrome; run it when mgr JS
+  changes.
