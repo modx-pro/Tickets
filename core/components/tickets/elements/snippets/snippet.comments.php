@@ -5,10 +5,10 @@ if (empty($thread)) {
         true);
 }
 $scriptProperties['resource'] = $modx->resource->get('id');
-// pdoTools3 fast mode renders chunks via Fenom, which does not
-// process MODX 2 [[+placeholder]] syntax; force the parser path
-// before the Tickets service (templateNode) and pdoFetch see it.
-$scriptProperties['fastMode'] = false;
+// Fenom-first pipeline (pdoTools3): converted {$field} tags render
+// via Fenom; remaining MODX tags (dotted placeholders, lexicon,
+// output filters) resolve via fastProcess. See SPIKE increment 13.
+$scriptProperties['fastMode'] = true;
 $scriptProperties['snippetPrepareComment'] = $modx->getOption('tickets.snippet_prepare_comment');
 $scriptProperties['commentEditTime'] = $modx->getOption('tickets.comment_edit_time', null, 180);
 

@@ -580,3 +580,24 @@ restructuring, see increment 8).
   the generator sets it explicitly like the processors.
 - With this, the data-upgrade condition from the gate review
   is closed end-to-end for Tickets-owned tables.
+
+## Increment 13 (Fenom flip) — status
+
+- Snippet flows (`TicketComments`, `getComments`,
+  `getTicketsSections`, `getTickets`, `TicketLatest`) now run
+  the pdoTools3 Fenom-first pipeline with `fastMode=true`
+  instead of forcing the MODX parser fallback: converted
+  `{$field}`/`|escape` tags render via Fenom, remaining MODX
+  tags (dotted placeholders resolved by flat-key replacement,
+  `[[%lexicon]]`, `isloggedin`/`userinfo`/`:default`/`:notempty`
+  output filters, `[[~link]]` tags) resolve via `fastProcess`.
+  The comments HTTP smoke additionally asserts no raw
+  `[[+`/`[[%`/`{$` tags leak into the rendered page.
+- Service-level `Tickets::getChunk()` keeps its parser fallback
+  default (email chunks and other non-snippet renders keep
+  legacy semantics); snippet-driven renders pass
+  `fastMode=true` through config.
+- Full local stand green (`LOCAL_CI_ALL_OK`); the deferred
+  item from increments 8/12 is closed at pipeline level.
+  Remaining MODX-syntax tags in chunks are intentional and
+  handled by fastProcess, not by the full parser.

@@ -6,9 +6,9 @@ $Tickets->initialize($modx->context->key, $scriptProperties);
 
 /** @var pdoFetch $pdoFetch */
 $pdoFetch = $modx->getService('pdoFetch');
-// pdoTools3 fast mode renders via Fenom, which does not process
-// MODX 2 [[+placeholder]] chunk syntax; force the parser path.
-$scriptProperties['fastMode'] = false;
+// Fenom-first pipeline (pdoTools3): converted {$field} tags render
+// via Fenom; remaining MODX tags resolve via fastProcess.
+$scriptProperties['fastMode'] = true;
 $pdoFetch->setConfig($scriptProperties);
 $pdoFetch->addTime('pdoTools loaded');
 
@@ -119,6 +119,7 @@ $default = array(
     // requests group by Ticket.id for the MAX(Star.id) aggregate
     // (see the authenticated select block above).
     'groupby' => '',
+    'fastMode' => true,
     'return' => !empty($returnIds)
         ? 'ids'
         : 'data',
