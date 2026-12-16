@@ -8,5 +8,5 @@
 `:else=``]]
 
 <div class="tickets-list">
-    [[+output]]
+    {$output}
 </div>

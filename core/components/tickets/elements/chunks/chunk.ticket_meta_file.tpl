@@ -1,3 +1,3 @@
 <li>
-    <a href="[[+url:htmlent]]" target="_blank">[[+name:htmlent]]</a> [[+size]] kb
+    <a href="{$url|escape}" target="_blank">{$name|escape}</a> {$size} kb
 </li>

@@ -5,20 +5,20 @@
 <div id="comment-form-placeholder">
     <form id="comment-form" action="" method="post" class="well">
         <div id="comment-preview-placeholder"></div>
-        <input type="hidden" name="thread" value="[[+thread]]"/>
+        <input type="hidden" name="thread" value="{$thread}"/>
         <input type="hidden" name="parent" value="0"/>
         <input type="hidden" name="id" value="0"/>
-        <input type="hidden" name="form_key" value="[[+formkey]]">
+        <input type="hidden" name="form_key" value="{$formkey}">
 
         <div class="form-group">
             <label for="comment-name">[[%ticket_comment_name]]</label>
-            <input type="text" name="name" value="[[+name:htmlent]]" id="comment-name" class="form-control"/>
+            <input type="text" name="name" value="{$name|escape}" id="comment-name" class="form-control"/>
             <span class="error"></span>
         </div>
 
         <div class="form-group">
             <label for="comment-email">[[%ticket_comment_email]]</label>
-            <input type="text" name="email" value="[[+email]]" id="comment-email" class="form-control"/>
+            <input type="text" name="email" value="{$email}" id="comment-email" class="form-control"/>
             <span class="error"></span>
         </div>
 
@@ -32,7 +32,7 @@
             [[%ticket_comment_upload_auth]]
         `]]
 
-        [[+captcha]]
+        {$captcha}
 
         <div class="form-actions">
             <input type="button" class="btn btn-default preview" value="[[%ticket_comment_preview]]"
@@ -46,7 +46,7 @@
 
 <!--tickets_captcha
 <div class="form-group">
-    <label for="comment-captcha" id="comment-captcha">[[+captcha]]</label>
+    <label for="comment-captcha" id="comment-captcha">{$captcha}</label>
     <input type="text" name="captcha" value="" id="comment-captcha" class="form-control" />
     <span class="error"></span>
 </div>

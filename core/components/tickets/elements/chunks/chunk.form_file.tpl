@@ -1,7 +1,7 @@
-<div class="ticket-file[[+deleted]][[+new]]" data-id="[[+id]]">
-    <a href="[[+url:htmlent]]" class="ticket-file-link" title="[[+file:htmlent]]" target="_blank">
+<div class="ticket-file{$deleted}{$new}" data-id="{$id}">
+    <a href="{$url|escape}" class="ticket-file-link" title="{$file|escape}" target="_blank">
         <div class="ticket-file-image-wrapper">
-            [[+file:htmlent]]
+            {$file|escape}
         </div>
     </a>
     <div class="ticket-file-meta">
@@ -10,14 +10,14 @@
         <br/>
         <button type="button" class="ticket-file-insert">[[%ticket_file_insert]]</button>
         <br/>
-        <span class="ticket-file-size">[[+size]] Kb</span>
+        <span class="ticket-file-size">{$size} Kb</span>
     </div>
     <div class="ticket-file-template">
-        <a href="[[+url:htmlent]]">
-            [[+name:htmlent]]
+        <a href="{$url|escape}">
+            {$name|escape}
         </a>
     </div>
 </div>
-<!--tickets_thumb <img src="[[+thumb:htmlent]]" class="ticket-file-image" />-->
+<!--tickets_thumb <img src="{$thumb|escape}" class="ticket-file-image" />-->
 <!--tickets_deleted  deleted-->
 <!--tickets_new  new-->

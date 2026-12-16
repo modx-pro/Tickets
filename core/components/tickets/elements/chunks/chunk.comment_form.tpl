@@ -5,10 +5,10 @@
 <div id="comment-form-placeholder">
     <form id="comment-form" action="" method="post" class="well">
         <div id="comment-preview-placeholder"></div>
-        <input type="hidden" name="thread" value="[[+thread]]"/>
+        <input type="hidden" name="thread" value="{$thread}"/>
         <input type="hidden" name="parent" value="0"/>
         <input type="hidden" name="id" value="0"/>
-        <input type="hidden" name="form_key" value="[[+formkey]]">
+        <input type="hidden" name="form_key" value="{$formkey}">
 
         <div class="form-group">
             <label for="comment-editor">[[%ticket_comment_text]]</label>
@@ -17,7 +17,7 @@
         </div>
 
         <div class="comment-form-files">
-            [[+files]]
+            {$files}
         </div>
 
         <div class="form-actions">

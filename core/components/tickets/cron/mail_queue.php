@@ -5,19 +5,20 @@ define('MODX_API_MODE', true);
 /** @noinspection PhpIncludeInspection */
 require_once dirname(dirname(dirname(dirname(dirname(__FILE__))))) . '/index.php';
 /** @var modX $modx */
-$modx->getService('error', 'error.modError');
+$modx->services->add('error', new \MODX\Revolution\Error\modError($modx));
+$modx->error = $modx->services->get('error');
 $modx->getRequest();
-$modx->setLogLevel(modX::LOG_LEVEL_ERROR);
+$modx->setLogLevel(\MODX\Revolution\modX::LOG_LEVEL_ERROR);
 $modx->setLogTarget('FILE');
 $modx->error->message = null;
 
-if ($modx->loadClass('TicketQueue')) {
-    $q = $modx->newQuery('TicketQueue');
+if ($modx->loadClass('tickets\\Model\\TicketQueue')) {
+    $q = $modx->newQuery('tickets\\Model\\TicketQueue');
     $q->sortby('timestamp', 'ASC');
     // Bounded batch per run (index timestamp_id): a poison letter
     // must not starve the queue or hit max_execution_time (#257/#277).
     $q->limit(50);
-    $queue = $modx->getCollection('TicketQueue', $q);
+    $queue = $modx->getCollection('tickets\\Model\\TicketQueue', $q);
 
     // Preload recipients once for the whole batch (#277). Note the
     // snapshot can go stale for later letters in a long batch —
@@ -33,10 +34,10 @@ if ($modx->loadClass('TicketQueue')) {
     $profilesByUid = array();
     if (!empty($uids)) {
         $uids = array_unique($uids);
-        foreach ($modx->getCollection('modUser', array('id:IN' => $uids)) as $user) {
+        foreach ($modx->getCollection('MODX\\Revolution\\modUser', array('id:IN' => $uids)) as $user) {
             $usersById[(int)$user->get('id')] = $user;
         }
-        foreach ($modx->getCollection('modUserProfile', array('internalKey:IN' => $uids)) as $profile) {
+        foreach ($modx->getCollection('MODX\\Revolution\\modUserProfile', array('internalKey:IN' => $uids)) as $profile) {
             $profilesByUid[(int)$profile->get('internalKey')] = $profile;
         }
     }
@@ -57,7 +58,7 @@ if ($modx->loadClass('TicketQueue')) {
         // process already deleted the row). A concurrent cron that
         // loses the claim skips the letter instead of sending a
         // duplicate (#277 review).
-        $table = $modx->getTableName('TicketQueue');
+        $table = $modx->getTableName('tickets\\Model\\TicketQueue');
         $stmt = $modx->query('DELETE FROM ' . $table . ' WHERE id = ' . $letterId);
         if (!$stmt || $stmt->rowCount() !== 1) {
             continue;
@@ -69,7 +70,7 @@ if ($modx->loadClass('TicketQueue')) {
                 true
             );
         } catch (Throwable $throwable) {
-            $modx->log(modX::LOG_LEVEL_ERROR,
+            $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,
                 '[Tickets] Sending mail queue letter #' . $letterId . ' failed with ' . get_class($throwable) . ': ' . $throwable->getMessage());
             $sent = false;
         }
@@ -77,15 +78,15 @@ if ($modx->loadClass('TicketQueue')) {
             continue;
         }
         if ($attempts >= 5) {
-            $modx->log(modX::LOG_LEVEL_ERROR,
+            $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,
                 '[Tickets] Dropping mail queue letter #' . $letterId . ' (uid ' . $uid . ') after ' . $attempts . ' failed attempts.');
             continue;
         }
         // Re-queue at the tail: retries spread over time instead of
         // burning all attempts in consecutive runs (#257 review).
-        $retry = $modx->newObject('TicketQueue', $requeue);
+        $retry = $modx->newObject('tickets\\Model\\TicketQueue', $requeue);
         if (!$retry->save()) {
-            $modx->log(modX::LOG_LEVEL_ERROR,
+            $modx->log(\MODX\Revolution\modX::LOG_LEVEL_ERROR,
                 '[Tickets] Could not re-queue mail letter #' . $letterId . ' (uid ' . $uid . '); the letter is lost.');
         }
     }

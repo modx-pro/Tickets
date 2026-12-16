@@ -105,4 +105,9 @@ php _build/ci-smoke-modx3-mgr.php
 echo "== Mgr UI HTTP smoke =="
 php _build/ci-smoke-modx3-mgr-ui.php
 
+echo "== Cron scripts (installed copies) =="
+php "${WORKSPACE}/modx/core/components/tickets/cron/mail_queue.php"
+php "${WORKSPACE}/modx/core/components/tickets/cron/rebuild_rating.php"
+php "${WORKSPACE}/modx/core/components/tickets/cron/remove_votes.php"
+
 echo "LOCAL_CI_MODX3_OK"
